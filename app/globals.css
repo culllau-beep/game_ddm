@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-sky: #7cc6ec;
+  --color-clay: #b85c2c;
+  --color-clay-dark: #9a4820;
+  --color-chalk: #fffdf8;
+  --color-ink: #1c2742;
+  --color-flag: #cf2338;
+  --color-flag-dark: #8f1022;
+  --color-medal: #ffd24a;
+  --font-display: var(--font-jua), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-sans: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --animate-pop: pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--color-sky);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  word-break: keep-all;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+/* 터치할 때마다 뒤로 흐르는 트랙 */
+.running-ground {
+  background-image: linear-gradient(90deg, rgb(255 253 248 / 0.2) 0 10px, transparent 10px);
+  background-size: 130px 100%;
+  transition: background-position 0.12s linear;
+}
+
+/* 운동회 만국기 */
+.bunting {
+  height: 30px;
+  background: linear-gradient(
+    90deg,
+    #cf2338 0 25%,
+    #fffdf8 25% 50%,
+    #ffd24a 50% 75%,
+    #2377a6 75%
+  );
+  background-size: 176px 100%;
+  mask: conic-gradient(from -35deg at 50% 100%, #000 0 70deg, transparent 70deg) 0 0 / 44px 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
