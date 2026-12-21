@@ -4,8 +4,9 @@ export type Phase = 'lobby' | 'countdown' | 'racing' | 'results'
 
 export const GOALS = [
   { label: '짧게', taps: 100 },
-  { label: '보통', taps: 200 },
-  { label: '길게', taps: 300 },
+  { label: '보통', taps: 300 },
+  { label: '길게', taps: 400 },
+  { label: '마라톤', taps: 500 },
 ] as const
 
 export const NAME_MAX = 10
