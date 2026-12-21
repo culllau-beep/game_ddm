@@ -15,14 +15,18 @@ for (let i = 0; i < total; i++) {
   const ws = new WebSocket(url)
   let timer: NodeJS.Timeout | undefined
 
-  // 입장할 때 두 교구로 번갈아 나뉜다
-  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name, team: i % 2 })))
+  // 입장할 때 두 교구로 번갈아 나뉘고, 교구 안에서는 다섯 구역에 고루 퍼진다
+  const team = i % 2
+  const leg = Math.floor(i / 2) % 5
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name, team, leg })))
   ws.on('message', (data) => {
     const message = JSON.parse(data.toString()) as PlayerMessage
     if (message.t !== 'state') return
-    // 줄다리기에서는 번갈아 가며 두 팀으로 나뉜다
     if (message.mode === 'tug' && message.team === null && message.phase === 'lobby') {
-      ws.send(JSON.stringify({ t: 'team', team: i % 2 }))
+      ws.send(JSON.stringify({ t: 'team', team }))
+    }
+    if (message.mode === 'relay' && message.leg === null && message.phase === 'lobby') {
+      ws.send(JSON.stringify({ t: 'zone', team, leg }))
     }
     clearInterval(timer)
     if (message.phase !== 'racing' || !message.racing) return

@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Countdown } from '@/components/Countdown'
+import { RelayPlayer } from '@/components/RelayPlayer'
 import { Runner } from '@/components/Runner'
 import { TugPlayer } from '@/components/TugPlayer'
-import { NAME_MAX, TEAMS } from '@/lib/protocol'
-import type { PlayerMessage, TugStatus } from '@/lib/protocol'
+import { ZonePicker, parseZone } from '@/components/ZonePicker'
+import { NAME_MAX, TEAMS, zoneName } from '@/lib/protocol'
+import type { PlayerMessage, RelayStatus, TugStatus } from '@/lib/protocol'
 import { useSocket } from '@/lib/useSocket'
 
 const TOKEN_KEY = 'dadada-token'
 const NAME_KEY = 'dadada-name'
-const TEAM_KEY = 'dadada-team'
+const ZONE_KEY = 'dadada-zone'
 const FLUSH_MS = 100
 
 type StateMessage = Extract<PlayerMessage, { t: 'state' }>
@@ -24,6 +26,7 @@ export default function PlayerPage() {
   const [state, setState] = useState<StateMessage | null>(null)
   const [mine, setMine] = useState<MeMessage | null>(null)
   const [tug, setTug] = useState<TugStatus | null>(null)
+  const [relay, setRelay] = useState<RelayStatus | null>(null)
   const [tapped, setTapped] = useState(0)
   const tappedRef = useRef(0)
   const pending = useRef(0)
@@ -61,12 +64,15 @@ export default function PlayerPage() {
         case 'tug':
           setTug(message)
           break
+        case 'relay':
+          setRelay(message)
+          break
       }
     },
   })
 
-  // 줄다리기에는 결승선이 없다
-  const goal = state?.mode === 'tug' ? Infinity : (state?.goal ?? 1)
+  // 줄다리기와 이어달리기에는 개인 결승선이 없다
+  const goal = state && state.mode !== 'race' ? Infinity : (state?.goal ?? 1)
   // 서버가 센 수에 아직 전달 중인 터치를 더해 두드리는 즉시 올라가게 보여 준다
   const inFlight = Math.max(0, tapped - (mine?.received ?? 0))
   const count = Math.min(goal, (mine?.count ?? 0) + inFlight)
@@ -107,14 +113,12 @@ export default function PlayerPage() {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = String(form.get('name')).trim()
-    // 고르지 않으면 null인데, Number(null)은 0(1교구)이 되므로 먼저 걸러 낸다
-    const picked = form.get('team')
-    const team = picked === null ? NaN : Number(picked)
+    const zone = parseZone(form.get('zone'))
     if (!name) return setReason('이름을 입력해 주세요.')
-    if (team !== 0 && team !== 1) return setReason('교구를 골라 주세요.')
+    if (!zone) return setReason('우리 구역을 골라 주세요.')
     localStorage.setItem(NAME_KEY, name)
-    localStorage.setItem(TEAM_KEY, String(team))
-    send({ t: 'join', name, team })
+    localStorage.setItem(ZONE_KEY, `${zone.team}-${zone.leg}`)
+    send({ t: 'join', name, team: zone.team, leg: zone.leg })
   }
 
   if (!me || !state) {
@@ -140,29 +144,9 @@ export default function PlayerPage() {
               />
               <fieldset className="mt-2 flex flex-col gap-2">
                 <legend className="mb-2 w-full text-center text-lg font-semibold">
-                  우리 교구를 골라 주세요
+                  우리 구역을 골라 주세요
                 </legend>
-                <div className="grid grid-cols-2 gap-3">
-                  {TEAMS.map((label, team) => (
-                    <label
-                      key={label}
-                      className={`flex h-16 cursor-pointer items-center justify-center rounded-2xl border-4 border-transparent font-display text-3xl has-checked:text-chalk has-focus-visible:outline-3 ${
-                        team === 0
-                          ? 'bg-team0-soft has-checked:border-ink has-checked:bg-team0'
-                          : 'bg-team1-soft has-checked:border-ink has-checked:bg-team1'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="team"
-                        value={team}
-                        defaultChecked={localStorage.getItem(TEAM_KEY) === String(team)}
-                        className="sr-only"
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
+                <ZonePicker defaultValue={localStorage.getItem(ZONE_KEY)} />
               </fieldset>
               <p role="alert" className="min-h-6 text-center font-semibold text-flag-dark">
                 {reason}
@@ -192,6 +176,23 @@ export default function PlayerPage() {
         online={online}
         onTap={tap}
         onTeam={(team) => send({ t: 'team', team })}
+      />
+    )
+  }
+
+  if (state.mode === 'relay') {
+    return (
+      <RelayPlayer
+        me={me}
+        state={state}
+        relay={relay}
+        count={count}
+        online={online}
+        onTap={tap}
+        onZone={(team, leg) => {
+          localStorage.setItem(ZONE_KEY, `${team}-${leg}`)
+          send({ t: 'zone', team, leg })
+        }}
       />
     )
   }
@@ -249,6 +250,7 @@ export default function PlayerPage() {
               }`}
             >
               {TEAMS[state.team]}
+              {state.leg !== null && ` · ${zoneName(state.team, state.leg)}`}
             </p>
           )}
           {state.phase === 'lobby' && (

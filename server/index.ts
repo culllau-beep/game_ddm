@@ -81,7 +81,7 @@ function accept(ws: WebSocket) {
       case 'join':
         // 관리자가 내보낸 뒤에는 같은 연결로 다시 입장할 수 있다
         if (player?.send === send || isHost) return
-        player = game.join(String(message.name ?? ''), send, message.team)
+        player = game.join(String(message.name ?? ''), send, message.team, message.leg)
         return
       case 'resume':
         if (player?.send === send || isHost) return
@@ -92,6 +92,9 @@ function accept(ws: WebSocket) {
         return
       case 'team':
         if (player?.send === send) game.chooseTeam(player, message.team)
+        return
+      case 'zone':
+        if (player?.send === send) game.chooseZone(player, message.team, message.leg)
         return
       case 'auth': {
         if (checkingPin || isHost || player) return
@@ -118,6 +121,8 @@ function accept(ws: WebSocket) {
         return game.setGoal(message.goal)
       case 'tugTime':
         return game.setTugTime(message.ms)
+      case 'relayDistance':
+        return game.setRelayDistance(message.per)
       case 'start':
         return game.start()
       case 'end':

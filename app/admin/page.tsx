@@ -6,6 +6,7 @@ import { Countdown } from '@/components/Countdown'
 import { JoinQr, joinUrlFor } from '@/components/JoinQr'
 import { Lottery } from '@/components/Lottery'
 import { RaceTrack } from '@/components/RaceTrack'
+import { RelayLobby, RelayRace, RelayResults } from '@/components/RelayAdmin'
 import { Runner } from '@/components/Runner'
 import { TugLobby, TugRace, TugResults } from '@/components/TugAdmin'
 import { GOALS, TEAMS } from '@/lib/protocol'
@@ -20,6 +21,7 @@ const TEAM_BODY = ['#f2737f', '#6fa6ec']
 type HostState = Extract<HostMessage, { t: 'host' }>
 type Tick = Extract<HostMessage, { t: 'tick' }>
 type TugTick = Extract<HostMessage, { t: 'tugTick' }>
+type RelayTick = Extract<HostMessage, { t: 'relayTick' }>
 type Send = (message: ClientMessage) => void
 
 const seconds = (ms: number) => (ms / 1000).toFixed(2)
@@ -29,6 +31,8 @@ export default function AdminPage() {
   const [tick, setTick] = useState<Tick>({ t: 'tick', elapsedMs: 0, standings: [] })
   const [error, setError] = useState('')
   const [tug, setTug] = useState<TugTick | null>(null)
+  const [relay, setRelay] = useState<RelayTick | null>(null)
+  const relayLegs = useRef<[number, number] | null>(null)
   const standings = useRef<Standing[]>([])
   const tugStatus = useRef<TugStatus | null>(null)
   const phase = useRef<HostState['phase'] | null>(null)
@@ -63,6 +67,14 @@ export default function AdminPage() {
       if (message.t === 'tugTick') {
         tugStatus.current = message
         setTug(message)
+      }
+      if (message.t === 'relayTick') {
+        // 바통이 넘어갈 때마다 소리를 낸다. 마지막 구간은 결과 화면의 팡파르로 대신한다
+        const before = relayLegs.current
+        const handed = before && message.leg.some((leg, team) => leg > before[team] && leg < 5)
+        if (handed) playFinish()
+        relayLegs.current = message.leg
+        setRelay(message)
       }
     },
   })
@@ -129,6 +141,15 @@ export default function AdminPage() {
           {host.phase === 'results' && <TugResults host={host} tug={tug} send={send} />}
         </>
       )}
+      {host.mode === 'relay' && (
+        <>
+          {host.phase === 'lobby' && <RelayLobby host={host} send={send} />}
+          {(host.phase === 'countdown' || host.phase === 'racing') && (
+            <RelayRace host={host} relay={relay} send={send} />
+          )}
+          {host.phase === 'results' && <RelayResults host={host} relay={relay} send={send} />}
+        </>
+      )}
     </div>
   )
 }
@@ -155,7 +176,7 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
             url={joinUrl}
             className="max-h-[60vh] w-full max-w-md self-start rounded-3xl object-contain"
           />
-          <p className="text-xl font-semibold">휴대폰 카메라로 찍고 이름과 교구를 고르면 입장돼요</p>
+          <p className="text-xl font-semibold">휴대폰 카메라로 찍고 이름과 구역을 고르면 입장돼요</p>
           <p className="font-mono text-lg break-all">{joinUrl}</p>
         </section>
 
@@ -179,6 +200,12 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
                 className="text-lg underline underline-offset-4"
               >
                 줄다리기로 넘어가기
+              </button>
+              <button
+                onClick={() => send({ t: 'mode', mode: 'relay' })}
+                className="text-lg underline underline-offset-4"
+              >
+                이어달리기로 넘어가기
               </button>
               {host.players.length > 0 && (
                 <button onClick={clear} className="text-lg underline underline-offset-4">
@@ -349,6 +376,12 @@ function Results({ host, tick, send }: { host: HostState; tick: Tick; send: Send
             className="h-14 rounded-xl bg-team1 px-8 font-display text-2xl text-chalk"
           >
             줄다리기로 넘어가기
+          </button>
+          <button
+            onClick={() => send({ t: 'mode', mode: 'relay' })}
+            className="h-14 rounded-xl bg-team0 px-8 font-display text-2xl text-chalk"
+          >
+            이어달리기로 넘어가기
           </button>
         </div>
       </header>

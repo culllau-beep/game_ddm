@@ -63,6 +63,12 @@ export function TugLobby({ host, send }: { host: HostState; send: Send }) {
           >
             달리기로 돌아가기
           </button>
+          <button
+            onClick={() => send({ t: 'mode', mode: 'relay' })}
+            className="h-14 shrink-0 rounded-xl bg-chalk/50 px-6 font-display text-xl"
+          >
+            이어달리기로
+          </button>
         </header>
 
         <div className="grid min-h-0 flex-1 grid-cols-2 gap-6">
@@ -208,6 +214,12 @@ export function TugResults({
             className="h-14 rounded-xl bg-ink px-8 font-display text-2xl text-chalk"
           >
             달리기로 넘어가기
+          </button>
+          <button
+            onClick={() => send({ t: 'mode', mode: 'relay' })}
+            className="h-14 rounded-xl bg-team0 px-8 font-display text-2xl text-chalk"
+          >
+            이어달리기로 넘어가기
           </button>
         </div>
       </header>
