@@ -33,7 +33,7 @@ export interface RosterEntry {
 export type Standing = [id: number, count: number, rank: number, finishMs: number | null]
 
 export type ClientMessage =
-  | { t: 'join'; name: string }
+  | { t: 'join'; name: string; team?: Team }
   | { t: 'resume'; token: string }
   | { t: 'tap'; n: number }
   | { t: 'team'; team: Team }

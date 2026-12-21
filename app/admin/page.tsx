@@ -8,12 +8,14 @@ import { Lottery } from '@/components/Lottery'
 import { RaceTrack } from '@/components/RaceTrack'
 import { Runner } from '@/components/Runner'
 import { TugLobby, TugRace, TugResults } from '@/components/TugAdmin'
-import { GOALS } from '@/lib/protocol'
+import { GOALS, TEAMS } from '@/lib/protocol'
 import type { ClientMessage, HostMessage, RosterEntry, Standing, TugStatus } from '@/lib/protocol'
 import { playFanfare, playFinish, playGo, playTick, unlockSound } from '@/lib/sound'
 import { useSocket } from '@/lib/useSocket'
 
 const PIN_KEY = 'dadada-pin'
+// 대기 화면 명단의 캐릭터를 교구 색으로 칠한다
+const TEAM_BODY = ['#f2737f', '#6fa6ec']
 
 type HostState = Extract<HostMessage, { t: 'host' }>
 type Tick = Extract<HostMessage, { t: 'tick' }>
@@ -153,13 +155,24 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
             url={joinUrl}
             className="max-h-[60vh] w-full max-w-md self-start rounded-3xl object-contain"
           />
-          <p className="text-xl font-semibold">휴대폰 카메라로 찍고 이름을 쓰면 입장돼요</p>
+          <p className="text-xl font-semibold">휴대폰 카메라로 찍고 이름과 교구를 고르면 입장돼요</p>
           <p className="font-mono text-lg break-all">{joinUrl}</p>
         </section>
 
         <section className="flex min-h-0 flex-col gap-6">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-display text-4xl tabular-nums">참가자 {online}명</h2>
+            <h2 className="font-display text-4xl tabular-nums">
+              참가자 {online}명
+              <span className="ml-4 text-2xl">
+                <span className="text-team0">
+                  {TEAMS[0]} {host.players.filter((p) => p.online && p.team === 0).length}
+                </span>
+                {' · '}
+                <span className="text-team1">
+                  {TEAMS[1]} {host.players.filter((p) => p.online && p.team === 1).length}
+                </span>
+              </span>
+            </h2>
             <div className="flex items-baseline gap-6">
               <button
                 onClick={() => send({ t: 'mode', mode: 'tug' })}
@@ -188,7 +201,11 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
                     p.online ? 'bg-chalk' : 'bg-chalk/40 line-through'
                   }`}
                 >
-                  <Runner id={p.id} className="size-9" />
+                  <Runner
+                    id={p.id}
+                    color={p.team === null ? undefined : TEAM_BODY[p.team]}
+                    className="size-9"
+                  />
                   {p.name}
                 </button>
               </li>

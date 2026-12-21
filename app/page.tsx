@@ -5,12 +5,13 @@ import type { FormEvent } from 'react'
 import { Countdown } from '@/components/Countdown'
 import { Runner } from '@/components/Runner'
 import { TugPlayer } from '@/components/TugPlayer'
-import { NAME_MAX } from '@/lib/protocol'
+import { NAME_MAX, TEAMS } from '@/lib/protocol'
 import type { PlayerMessage, TugStatus } from '@/lib/protocol'
 import { useSocket } from '@/lib/useSocket'
 
 const TOKEN_KEY = 'dadada-token'
 const NAME_KEY = 'dadada-name'
+const TEAM_KEY = 'dadada-team'
 const FLUSH_MS = 100
 
 type StateMessage = Extract<PlayerMessage, { t: 'state' }>
@@ -104,10 +105,16 @@ export default function PlayerPage() {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const name = String(new FormData(event.currentTarget).get('name')).trim()
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get('name')).trim()
+    // 고르지 않으면 null인데, Number(null)은 0(1교구)이 되므로 먼저 걸러 낸다
+    const picked = form.get('team')
+    const team = picked === null ? NaN : Number(picked)
     if (!name) return setReason('이름을 입력해 주세요.')
+    if (team !== 0 && team !== 1) return setReason('교구를 골라 주세요.')
     localStorage.setItem(NAME_KEY, name)
-    send({ t: 'join', name })
+    localStorage.setItem(TEAM_KEY, String(team))
+    send({ t: 'join', name, team })
   }
 
   if (!me || !state) {
@@ -120,7 +127,7 @@ export default function PlayerPage() {
           {askName ? (
             <form onSubmit={submit} className="flex flex-col gap-3">
               <label htmlFor="name" className="text-center text-lg font-semibold">
-                이름을 쓰고 입장하세요
+                이름을 써 주세요
               </label>
               <input
                 id="name"
@@ -131,6 +138,32 @@ export default function PlayerPage() {
                 defaultValue={localStorage.getItem(NAME_KEY) ?? ''}
                 className="h-16 w-full rounded-2xl bg-chalk px-5 text-center font-display text-3xl"
               />
+              <fieldset className="mt-2 flex flex-col gap-2">
+                <legend className="mb-2 w-full text-center text-lg font-semibold">
+                  우리 교구를 골라 주세요
+                </legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {TEAMS.map((label, team) => (
+                    <label
+                      key={label}
+                      className={`flex h-16 cursor-pointer items-center justify-center rounded-2xl border-4 border-transparent font-display text-3xl has-checked:text-chalk has-focus-visible:outline-3 ${
+                        team === 0
+                          ? 'bg-team0-soft has-checked:border-ink has-checked:bg-team0'
+                          : 'bg-team1-soft has-checked:border-ink has-checked:bg-team1'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="team"
+                        value={team}
+                        defaultChecked={localStorage.getItem(TEAM_KEY) === String(team)}
+                        className="sr-only"
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <p role="alert" className="min-h-6 text-center font-semibold text-flag-dark">
                 {reason}
               </p>
@@ -209,6 +242,15 @@ export default function PlayerPage() {
         <div className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
           <Runner id={me.id} className="size-40" />
           <p className="font-display text-4xl">{me.name}</p>
+          {state.team !== null && (
+            <p
+              className={`rounded-full px-5 py-1 font-display text-2xl text-chalk ${
+                state.team === 0 ? 'bg-team0' : 'bg-team1'
+              }`}
+            >
+              {TEAMS[state.team]}
+            </p>
+          )}
           {state.phase === 'lobby' && (
             <p className="text-xl font-semibold">입장했어요. 곧 시작하니 화면을 켜 두세요.</p>
           )}

@@ -70,7 +70,8 @@ export class Game {
 
   // ── 참가자 ──────────────────────────────
 
-  join(rawName: string, send: Send<PlayerMessage>): Player | null {
+  /** team: 입장할 때 고른 교구. 없으면 줄다리기 대기 화면에서 고른다 */
+  join(rawName: string, send: Send<PlayerMessage>, team?: unknown): Player | null {
     const name = [...rawName.replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('')
     if (!name) {
       send({ t: 'needName', reason: '이름을 입력해 주세요.' })
@@ -88,7 +89,7 @@ export class Game {
       offlineSince: 0,
       // 이미 출발한 경기에는 끼어들 수 없고 다음 경기부터 뛴다
       racing: false,
-      team: null,
+      team: team === 0 || team === 1 ? team : null,
       count: 0,
       received: 0,
       lastTapAt: 0,

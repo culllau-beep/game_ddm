@@ -81,7 +81,7 @@ function accept(ws: WebSocket) {
       case 'join':
         // 관리자가 내보낸 뒤에는 같은 연결로 다시 입장할 수 있다
         if (player?.send === send || isHost) return
-        player = game.join(String(message.name ?? ''), send)
+        player = game.join(String(message.name ?? ''), send, message.team)
         return
       case 'resume':
         if (player?.send === send || isHost) return

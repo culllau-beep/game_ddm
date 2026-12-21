@@ -15,7 +15,8 @@ for (let i = 0; i < total; i++) {
   const ws = new WebSocket(url)
   let timer: NodeJS.Timeout | undefined
 
-  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name })))
+  // 입장할 때 두 교구로 번갈아 나뉜다
+  ws.on('open', () => ws.send(JSON.stringify({ t: 'join', name, team: i % 2 })))
   ws.on('message', (data) => {
     const message = JSON.parse(data.toString()) as PlayerMessage
     if (message.t !== 'state') return
