@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { GOALS, NAME_MAX, TUG_LIMIT_MS } from '../lib/protocol.ts'
+import { GOALS, NAME_MAX, TUG_DURATIONS } from '../lib/protocol.ts'
 import type {
   HostMessage,
   Mode,
@@ -27,7 +27,8 @@ const FINISH_HOLD_MS = 2000
 // 줄다리기는 두 팀의 터치 수 차이가 (큰 팀 인원 × 이 값)만큼 벌어지면 끝난다
 const TUG_MARGIN_PER_PERSON = 15
 const TUG_MIN_MARGIN = 60
-const TUG_BEST = 3
+// 결과 화면에 팀별로 보여 줄 힘센 사람 수
+const TUG_BEST = 5
 
 export type Send<T> = (message: T) => void
 
@@ -62,6 +63,7 @@ export class Game {
   private totals: [number, number] = [0, 0]
   private margin = TUG_MIN_MARGIN
   private winner: TugWinner = null
+  private tugMs = TUG_DURATIONS.at(-1)!
 
   constructor(joinUrl: string | null) {
     this.joinUrl = joinUrl
@@ -188,6 +190,12 @@ export class Game {
     this.broadcastState()
   }
 
+  setTugTime(ms: number) {
+    if (this.mode !== 'tug' || this.phase !== 'lobby' || !TUG_DURATIONS.includes(ms)) return
+    this.tugMs = ms
+    this.broadcastState()
+  }
+
   start() {
     if (this.phase !== 'lobby') return
     const tug = this.mode === 'tug'
@@ -297,7 +305,7 @@ export class Game {
   }
 
   private limitMs() {
-    return this.mode === 'tug' ? TUG_LIMIT_MS : this.goal * 400
+    return this.mode === 'tug' ? this.tugMs : this.goal * 400
   }
 
   private elapsedMs() {

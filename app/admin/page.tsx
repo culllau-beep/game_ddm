@@ -150,7 +150,7 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
       <div className="bunting shrink-0" aria-hidden />
       <main className="grid min-h-0 flex-1 grid-cols-1 gap-10 overflow-y-auto p-8 lg:grid-cols-[minmax(300px,28vw)_1fr] lg:overflow-hidden">
         <section className="flex min-h-0 flex-col gap-4">
-          <h1 className="font-display text-5xl xl:text-6xl">다다다 운동회</h1>
+          <h1 className="font-display text-5xl xl:text-6xl">동대문 운동회</h1>
           <JoinQr
             url={joinUrl}
             className="max-h-[60vh] w-full max-w-md self-start rounded-3xl object-contain"

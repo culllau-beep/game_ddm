@@ -123,7 +123,7 @@ export default function PlayerPage() {
         <div className="bunting" aria-hidden />
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 pb-16">
           <Runner id={4} steps={1} moving className="size-32 self-center" />
-          <h1 className="text-center font-display text-5xl">다다다 운동회</h1>
+          <h1 className="text-center font-display text-5xl">동대문 운동회</h1>
           {askName ? (
             <form onSubmit={submit} className="flex flex-col gap-3">
               <label htmlFor="name" className="text-center text-lg font-semibold">

@@ -6,7 +6,7 @@ import './globals.css'
 const jua = Jua({ weight: '400', subsets: ['latin'], variable: '--font-jua' })
 
 export const metadata: Metadata = {
-  title: '다다다 운동회',
+  title: '동대문 운동회',
   description: '휴대폰을 두드려 달리는 단체 달리기 게임',
 }
 

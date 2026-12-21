@@ -14,8 +14,8 @@ export const NAME_MAX = 10
 export const TEAMS = ['1교구', '2교구'] as const
 export type Team = 0 | 1
 
-/** 줄다리기 제한 시간. 끝날 때 더 많이 당긴 팀이 이긴다 */
-export const TUG_LIMIT_MS = 60_000
+/** 관리자가 고를 수 있는 줄다리기 시간(ms). 끝날 때 더 많이 당긴 팀이 이긴다 */
+export const TUG_DURATIONS: readonly number[] = [20_000, 30_000]
 
 /** 줄다리기 결과: 이긴 팀, 무승부, 또는 아직 진행 중(null) */
 export type TugWinner = Team | 'draw' | null
@@ -40,6 +40,7 @@ export type ClientMessage =
   | { t: 'auth'; pin: string }
   | { t: 'mode'; mode: Mode }
   | { t: 'goal'; goal: number }
+  | { t: 'tugTime'; ms: number }
   | { t: 'start' }
   | { t: 'end' }
   | { t: 'lobby' }

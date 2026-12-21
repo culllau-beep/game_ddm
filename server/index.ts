@@ -116,6 +116,8 @@ function accept(ws: WebSocket) {
         return game.setMode(message.mode)
       case 'goal':
         return game.setGoal(message.goal)
+      case 'tugTime':
+        return game.setTugTime(message.ms)
       case 'start':
         return game.start()
       case 'end':
@@ -132,7 +134,7 @@ function accept(ws: WebSocket) {
 
 server.listen(port, () => {
   console.log('')
-  console.log('  다다다 운동회 서버가 켜졌습니다')
+  console.log('  동대문 운동회 서버가 켜졌습니다')
   console.log(`  관리자 화면 : http://localhost:${port}/admin`)
   console.log(`  관리자 번호 : ${pin}`)
   console.log(`  참가자 주소 : ${publicUrl ?? lanUrl() ?? `http://localhost:${port}`}`)

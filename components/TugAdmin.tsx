@@ -5,7 +5,7 @@ import { Countdown } from '@/components/Countdown'
 import { JoinQr, joinUrlFor } from '@/components/JoinQr'
 import { Runner } from '@/components/Runner'
 import { TugField } from '@/components/TugField'
-import { TEAMS } from '@/lib/protocol'
+import { TEAMS, TUG_DURATIONS } from '@/lib/protocol'
 import type { ClientMessage, HostMessage, RosterEntry, TugStatus } from '@/lib/protocol'
 import { playTick } from '@/lib/sound'
 
@@ -92,6 +92,25 @@ export function TugLobby({ host, send }: { host: HostState; send: Send }) {
                   .join(', ')}${undecided.length > 12 ? ' 외' : ''}`
               : `전체 ${online.length}명이 팀을 골랐어요.`}
           </p>
+          <fieldset className="flex gap-2">
+            <legend className="sr-only">줄다리기 시간</legend>
+            {TUG_DURATIONS.map((ms) => (
+              <label
+                key={ms}
+                className="flex h-18 cursor-pointer flex-col items-center justify-center rounded-2xl bg-chalk/50 px-5 has-checked:bg-ink has-checked:text-chalk has-focus-visible:outline-3"
+              >
+                <input
+                  type="radio"
+                  name="tugTime"
+                  className="sr-only"
+                  checked={host.limitMs === ms}
+                  onChange={() => send({ t: 'tugTime', ms })}
+                />
+                <span className="font-display text-3xl leading-tight tabular-nums">{ms / 1000}</span>
+                <span className="text-sm">초</span>
+              </label>
+            ))}
+          </fieldset>
           <button
             disabled={ready[0] === 0 || ready[1] === 0}
             onClick={() => send({ t: 'start' })}
