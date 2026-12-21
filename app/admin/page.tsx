@@ -1,14 +1,15 @@
 'use client'
 
-import QRCode from 'qrcode'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
 import { Countdown } from '@/components/Countdown'
+import { JoinQr, joinUrlFor } from '@/components/JoinQr'
 import { Lottery } from '@/components/Lottery'
 import { RaceTrack } from '@/components/RaceTrack'
 import { Runner } from '@/components/Runner'
+import { TugLobby, TugRace, TugResults } from '@/components/TugAdmin'
 import { GOALS } from '@/lib/protocol'
-import type { ClientMessage, HostMessage, RosterEntry, Standing } from '@/lib/protocol'
+import type { ClientMessage, HostMessage, RosterEntry, Standing, TugStatus } from '@/lib/protocol'
 import { playFanfare, playFinish, playGo, playTick, unlockSound } from '@/lib/sound'
 import { useSocket } from '@/lib/useSocket'
 
@@ -16,6 +17,7 @@ const PIN_KEY = 'dadada-pin'
 
 type HostState = Extract<HostMessage, { t: 'host' }>
 type Tick = Extract<HostMessage, { t: 'tick' }>
+type TugTick = Extract<HostMessage, { t: 'tugTick' }>
 type Send = (message: ClientMessage) => void
 
 const seconds = (ms: number) => (ms / 1000).toFixed(2)
@@ -24,7 +26,9 @@ export default function AdminPage() {
   const [host, setHost] = useState<HostState | null>(null)
   const [tick, setTick] = useState<Tick>({ t: 'tick', elapsedMs: 0, standings: [] })
   const [error, setError] = useState('')
+  const [tug, setTug] = useState<TugTick | null>(null)
   const standings = useRef<Standing[]>([])
+  const tugStatus = useRef<TugStatus | null>(null)
   const phase = useRef<HostState['phase'] | null>(null)
   const finishers = useRef(0)
 
@@ -53,6 +57,10 @@ export default function AdminPage() {
         finishers.current = done
         standings.current = message.standings
         setTick(message)
+      }
+      if (message.t === 'tugTick') {
+        tugStatus.current = message
+        setTug(message)
       }
     },
   })
@@ -101,29 +109,31 @@ export default function AdminPage() {
           서버와 연결이 끊겼어요. 다시 연결하는 중
         </p>
       )}
-      {host.phase === 'lobby' && <Lobby host={host} send={send} />}
-      {(host.phase === 'countdown' || host.phase === 'racing') && (
-        <Race host={host} tick={tick} standings={standings} send={send} />
+      {host.mode === 'race' && (
+        <>
+          {host.phase === 'lobby' && <Lobby host={host} send={send} />}
+          {(host.phase === 'countdown' || host.phase === 'racing') && (
+            <Race host={host} tick={tick} standings={standings} send={send} />
+          )}
+          {host.phase === 'results' && <Results host={host} tick={tick} send={send} />}
+        </>
       )}
-      {host.phase === 'results' && <Results host={host} tick={tick} send={send} />}
+      {host.mode === 'tug' && (
+        <>
+          {host.phase === 'lobby' && <TugLobby host={host} send={send} />}
+          {(host.phase === 'countdown' || host.phase === 'racing') && (
+            <TugRace host={host} tug={tug} status={tugStatus} send={send} />
+          )}
+          {host.phase === 'results' && <TugResults host={host} tug={tug} send={send} />}
+        </>
+      )}
     </div>
   )
 }
 
 function Lobby({ host, send }: { host: HostState; send: Send }) {
-  const [qr, setQr] = useState('')
   const online = host.players.filter((p) => p.online).length
-  // localhost 주소는 휴대폰에서 열리지 않으므로 서버가 알려준 주소로 바꾼다
-  const local = ['localhost', '127.0.0.1'].includes(location.hostname)
-  const joinUrl = (local && host.joinUrl) || location.origin
-
-  useEffect(() => {
-    void QRCode.toDataURL(joinUrl, {
-      width: 720,
-      margin: 2,
-      color: { dark: '#1c2742', light: '#fffdf8' },
-    }).then(setQr)
-  }, [joinUrl])
+  const joinUrl = joinUrlFor(host.joinUrl)
 
   const kick = (p: RosterEntry) => {
     if (confirm(`${p.name} 님을 내보낼까요?`)) send({ t: 'kick', id: p.id })
@@ -139,14 +149,10 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
       <main className="grid min-h-0 flex-1 grid-cols-1 gap-10 overflow-y-auto p-8 lg:grid-cols-[minmax(300px,28vw)_1fr] lg:overflow-hidden">
         <section className="flex min-h-0 flex-col gap-4">
           <h1 className="font-display text-5xl xl:text-6xl">다다다 운동회</h1>
-          {qr && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={qr}
-              alt={`참가 주소 ${joinUrl} QR 코드`}
-              className="max-h-[60vh] w-full max-w-md self-start rounded-3xl object-contain"
-            />
-          )}
+          <JoinQr
+            url={joinUrl}
+            className="max-h-[60vh] w-full max-w-md self-start rounded-3xl object-contain"
+          />
           <p className="text-xl font-semibold">휴대폰 카메라로 찍고 이름을 쓰면 입장돼요</p>
           <p className="font-mono text-lg break-all">{joinUrl}</p>
         </section>
@@ -154,11 +160,19 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
         <section className="flex min-h-0 flex-col gap-6">
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-4xl tabular-nums">참가자 {online}명</h2>
-            {host.players.length > 0 && (
-              <button onClick={clear} className="text-lg underline underline-offset-4">
-                모두 내보내기
+            <div className="flex items-baseline gap-6">
+              <button
+                onClick={() => send({ t: 'mode', mode: 'tug' })}
+                className="text-lg underline underline-offset-4"
+              >
+                줄다리기로 넘어가기
               </button>
-            )}
+              {host.players.length > 0 && (
+                <button onClick={clear} className="text-lg underline underline-offset-4">
+                  모두 내보내기
+                </button>
+              )}
+            </div>
           </div>
 
           <ul className="flex min-h-40 flex-1 flex-wrap content-start gap-2 overflow-y-auto p-1">
@@ -311,7 +325,13 @@ function Results({ host, tick, send }: { host: HostState; tick: Tick; send: Send
             onClick={() => send({ t: 'lobby' })}
             className="h-14 rounded-xl bg-flag px-8 font-display text-2xl text-chalk"
           >
-            다음 경기 준비
+            게임 재시작
+          </button>
+          <button
+            onClick={() => send({ t: 'mode', mode: 'tug' })}
+            className="h-14 rounded-xl bg-team1 px-8 font-display text-2xl text-chalk"
+          >
+            줄다리기로 넘어가기
           </button>
         </div>
       </header>

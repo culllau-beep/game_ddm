@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Countdown } from '@/components/Countdown'
 import { Runner } from '@/components/Runner'
+import { TugPlayer } from '@/components/TugPlayer'
 import { NAME_MAX } from '@/lib/protocol'
-import type { PlayerMessage } from '@/lib/protocol'
+import type { PlayerMessage, TugStatus } from '@/lib/protocol'
 import { useSocket } from '@/lib/useSocket'
 
 const TOKEN_KEY = 'dadada-token'
@@ -21,6 +22,7 @@ export default function PlayerPage() {
   const [reason, setReason] = useState('')
   const [state, setState] = useState<StateMessage | null>(null)
   const [mine, setMine] = useState<MeMessage | null>(null)
+  const [tug, setTug] = useState<TugStatus | null>(null)
   const [tapped, setTapped] = useState(0)
   const tappedRef = useRef(0)
   const pending = useRef(0)
@@ -55,11 +57,15 @@ export default function PlayerPage() {
         case 'me':
           setMine(message)
           break
+        case 'tug':
+          setTug(message)
+          break
       }
     },
   })
 
-  const goal = state?.goal ?? 1
+  // 줄다리기에는 결승선이 없다
+  const goal = state?.mode === 'tug' ? Infinity : (state?.goal ?? 1)
   // 서버가 센 수에 아직 전달 중인 터치를 더해 두드리는 즉시 올라가게 보여 준다
   const inFlight = Math.max(0, tapped - (mine?.received ?? 0))
   const count = Math.min(goal, (mine?.count ?? 0) + inFlight)
@@ -140,6 +146,20 @@ export default function PlayerPage() {
           )}
         </div>
       </main>
+    )
+  }
+
+  if (state.mode === 'tug') {
+    return (
+      <TugPlayer
+        me={me}
+        state={state}
+        tug={tug}
+        count={count}
+        online={online}
+        onTap={tap}
+        onTeam={(team) => send({ t: 'team', team })}
+      />
     )
   }
 

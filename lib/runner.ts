@@ -15,6 +15,7 @@ export function drawRunner(
   id: number,
   stride: number,
   moving: boolean,
+  color = runnerColor(id),
 ) {
   const swing = moving ? Math.sin(stride) : 0.35
   const lift = moving ? Math.cos(stride) : 0
@@ -44,7 +45,7 @@ export function drawRunner(
   ctx.stroke()
 
   // 몸통과 머리띠
-  ctx.fillStyle = runnerColor(id)
+  ctx.fillStyle = color
   ctx.strokeStyle = INK
   ctx.lineWidth = Math.max(1, s * 0.045)
   ctx.beginPath()

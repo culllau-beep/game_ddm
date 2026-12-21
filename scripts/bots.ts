@@ -19,6 +19,10 @@ for (let i = 0; i < total; i++) {
   ws.on('message', (data) => {
     const message = JSON.parse(data.toString()) as PlayerMessage
     if (message.t !== 'state') return
+    // 줄다리기에서는 번갈아 가며 두 팀으로 나뉜다
+    if (message.mode === 'tug' && message.team === null && message.phase === 'lobby') {
+      ws.send(JSON.stringify({ t: 'team', team: i % 2 }))
+    }
     clearInterval(timer)
     if (message.phase !== 'racing' || !message.racing) return
     let owed = 0

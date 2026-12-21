@@ -90,6 +90,9 @@ function accept(ws: WebSocket) {
       case 'tap':
         if (player?.send === send) game.tap(player, message.n)
         return
+      case 'team':
+        if (player?.send === send) game.chooseTeam(player, message.team)
+        return
       case 'auth': {
         if (checkingPin || isHost || player) return
         if (String(message.pin) === pin) {
@@ -109,6 +112,8 @@ function accept(ws: WebSocket) {
 
     if (!isHost) return
     switch (message.t) {
+      case 'mode':
+        return game.setMode(message.mode)
       case 'goal':
         return game.setGoal(message.goal)
       case 'start':
