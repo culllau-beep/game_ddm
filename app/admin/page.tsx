@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
 import { Countdown } from '@/components/Countdown'
+import { Lottery } from '@/components/Lottery'
 import { RaceTrack } from '@/components/RaceTrack'
 import { Runner } from '@/components/Runner'
 import { GOALS } from '@/lib/protocol'
@@ -183,20 +184,20 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
           <div className="flex flex-wrap items-center gap-4">
             <fieldset className="flex gap-2">
               <legend className="sr-only">경기 길이</legend>
-              {GOALS.map((g) => (
+              {GOALS.map((taps) => (
                 <label
-                  key={g.taps}
-                  className="relative flex h-18 cursor-pointer flex-col items-center justify-center rounded-2xl bg-chalk/50 px-6 has-checked:bg-ink has-checked:text-chalk has-focus-visible:outline-3"
+                  key={taps}
+                  className="relative flex h-18 cursor-pointer flex-col items-center justify-center rounded-2xl bg-chalk/50 px-5 has-checked:bg-ink has-checked:text-chalk has-focus-visible:outline-3"
                 >
                   <input
                     type="radio"
                     name="goal"
                     className="sr-only"
-                    checked={host.goal === g.taps}
-                    onChange={() => send({ t: 'goal', goal: g.taps })}
+                    checked={host.goal === taps}
+                    onChange={() => send({ t: 'goal', goal: taps })}
                   />
-                  <span className="font-display text-2xl leading-tight">{g.label}</span>
-                  <span className="text-sm">{g.taps}번</span>
+                  <span className="font-display text-3xl leading-tight tabular-nums">{taps}</span>
+                  <span className="text-sm">번</span>
                 </label>
               ))}
             </fieldset>
@@ -280,22 +281,43 @@ const PODIUM = [
 ]
 
 function Results({ host, tick, send }: { host: HostState; tick: Tick; send: Send }) {
+  const [lottery, setLottery] = useState(false)
   const names = new Map(host.players.map((p) => [p.id, p.name]))
   const record = ([, count, , finishMs]: Standing) =>
     finishMs !== null ? `${seconds(finishMs)}초` : `${count}번`
   const rest = tick.standings.slice(3)
+  const entries = tick.standings.map((s) => ({
+    id: s[0],
+    rank: s[2],
+    name: names.get(s[0]) ?? '',
+    record: record(s),
+  }))
+  // 경기마다 뽑은 번호를 따로 기억하도록 경기 기록으로 구분한다
+  const drawKey = `dadada-draw-${tick.elapsedMs}-${tick.standings.length}`
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-6 p-8">
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between gap-4">
         <h1 className="font-display text-5xl">경기 결과</h1>
-        <button
-          onClick={() => send({ t: 'lobby' })}
-          className="h-14 rounded-xl bg-flag px-8 font-display text-2xl text-chalk"
-        >
-          다음 경기 준비
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setLottery(true)}
+            disabled={entries.length === 0}
+            className="h-14 rounded-xl bg-ink px-8 font-display text-2xl text-chalk disabled:opacity-50"
+          >
+            번호 추첨
+          </button>
+          <button
+            onClick={() => send({ t: 'lobby' })}
+            className="h-14 rounded-xl bg-flag px-8 font-display text-2xl text-chalk"
+          >
+            다음 경기 준비
+          </button>
+        </div>
       </header>
+      {lottery && (
+        <Lottery entries={entries} storageKey={drawKey} onClose={() => setLottery(false)} />
+      )}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-8 lg:grid-cols-[minmax(380px,34vw)_1fr]">
         <section className="flex min-h-80 items-end gap-3" aria-label="시상대">
           {PODIUM.map(({ rank, height, color }) => {

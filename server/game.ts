@@ -31,7 +31,7 @@ export interface Player {
 
 export class Game {
   private phase: Phase = 'lobby'
-  private goal: number = GOALS[1].taps
+  private goal: number = GOALS[0]
   private players = new Map<string, Player>()
   private hosts = new Set<Send<HostMessage>>()
   private nextId = 1
@@ -127,7 +127,7 @@ export class Game {
   }
 
   setGoal(goal: number) {
-    if (this.phase !== 'lobby' || !GOALS.some((g) => g.taps === goal)) return
+    if (this.phase !== 'lobby' || !GOALS.includes(goal)) return
     this.goal = goal
     this.broadcastState()
   }

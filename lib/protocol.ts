@@ -2,12 +2,8 @@
 
 export type Phase = 'lobby' | 'countdown' | 'racing' | 'results'
 
-export const GOALS = [
-  { label: '짧게', taps: 100 },
-  { label: '보통', taps: 300 },
-  { label: '길게', taps: 400 },
-  { label: '마라톤', taps: 500 },
-] as const
+/** 관리자가 고를 수 있는 경기 길이(결승선까지 터치 수) */
+export const GOALS: readonly number[] = [100, 200, 300, 400, 500]
 
 export const NAME_MAX = 10
 

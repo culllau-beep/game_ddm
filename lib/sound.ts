@@ -23,6 +23,9 @@ function note(frequency: number, delay: number, length: number, type: Oscillator
 
 export const playTick = () => note(440, 0, 0.2)
 
+/** 추첨 번호가 돌아갈 때 나는 짧은 소리 */
+export const playClick = () => note(660, 0, 0.04, 'triangle')
+
 export const playGo = () => note(880, 0, 0.7)
 
 export const playFinish = () => {
