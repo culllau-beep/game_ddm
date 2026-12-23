@@ -67,7 +67,6 @@ export function RelayLobby({ host, send }: { host: HostState; send: Send }) {
             </p>
             <p className="font-mono text-base break-all">{url}</p>
           </div>
-          <ModeLinks send={send} />
         </header>
 
         <div className="grid min-h-0 flex-1 grid-cols-2 gap-6">

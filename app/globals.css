@@ -14,6 +14,9 @@
   --color-team0-soft: #f7a1a9;
   --color-team1: #1f63b8;
   --color-team1-soft: #9cc3f2;
+  /* 퀴즈 정답 표시 */
+  --color-ok: #15803d;
+  --color-ok-soft: #bbf0cc;
   --font-display: var(--font-jua), 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-sans: 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
   --animate-pop: pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);

@@ -96,6 +96,9 @@ function accept(ws: WebSocket) {
       case 'zone':
         if (player?.send === send) game.chooseZone(player, message.team, message.leg)
         return
+      case 'answer':
+        if (player?.send === send) game.answer(player, message.index, message.choice)
+        return
       case 'auth': {
         if (checkingPin || isHost || player) return
         if (String(message.pin) === pin) {
@@ -123,6 +126,10 @@ function accept(ws: WebSocket) {
         return game.setTugTime(message.ms)
       case 'relayDistance':
         return game.setRelayDistance(message.per)
+      case 'quizReveal':
+        return game.quizReveal()
+      case 'quizNext':
+        return game.quizNext()
       case 'start':
         return game.start()
       case 'end':

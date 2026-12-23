@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Countdown } from '@/components/Countdown'
+import { QuizPlayer } from '@/components/QuizPlayer'
 import { RelayPlayer } from '@/components/RelayPlayer'
 import { Runner } from '@/components/Runner'
 import { TugPlayer } from '@/components/TugPlayer'
@@ -18,6 +19,7 @@ const FLUSH_MS = 100
 
 type StateMessage = Extract<PlayerMessage, { t: 'state' }>
 type MeMessage = Extract<PlayerMessage, { t: 'me' }>
+type QuizMessage = Extract<PlayerMessage, { t: 'quiz' }>
 
 export default function PlayerPage() {
   const [me, setMe] = useState<{ id: number; name: string } | null>(null)
@@ -27,6 +29,7 @@ export default function PlayerPage() {
   const [mine, setMine] = useState<MeMessage | null>(null)
   const [tug, setTug] = useState<TugStatus | null>(null)
   const [relay, setRelay] = useState<RelayStatus | null>(null)
+  const [quiz, setQuiz] = useState<QuizMessage | null>(null)
   const [tapped, setTapped] = useState(0)
   const tappedRef = useRef(0)
   const pending = useRef(0)
@@ -66,6 +69,9 @@ export default function PlayerPage() {
           break
         case 'relay':
           setRelay(message)
+          break
+        case 'quiz':
+          setQuiz(message)
           break
       }
     },
@@ -163,6 +169,18 @@ export default function PlayerPage() {
           )}
         </div>
       </main>
+    )
+  }
+
+  if (state.mode === 'quiz') {
+    return (
+      <QuizPlayer
+        me={me}
+        state={state}
+        quiz={quiz}
+        online={online}
+        onAnswer={(index, choice) => send({ t: 'answer', index, choice })}
+      />
     )
   }
 

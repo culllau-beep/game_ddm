@@ -3,8 +3,10 @@
 import { useRef, useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
 import { Countdown } from '@/components/Countdown'
+import { GameTabs } from '@/components/GameTabs'
 import { JoinQr, joinUrlFor } from '@/components/JoinQr'
 import { Lottery } from '@/components/Lottery'
+import { QuizLobby, QuizRace, QuizResults } from '@/components/QuizAdmin'
 import { RaceTrack } from '@/components/RaceTrack'
 import { RelayLobby, RelayRace, RelayResults } from '@/components/RelayAdmin'
 import { Runner } from '@/components/Runner'
@@ -22,6 +24,7 @@ type HostState = Extract<HostMessage, { t: 'host' }>
 type Tick = Extract<HostMessage, { t: 'tick' }>
 type TugTick = Extract<HostMessage, { t: 'tugTick' }>
 type RelayTick = Extract<HostMessage, { t: 'relayTick' }>
+type QuizTick = Extract<HostMessage, { t: 'quizTick' }>
 type Send = (message: ClientMessage) => void
 
 const seconds = (ms: number) => (ms / 1000).toFixed(2)
@@ -32,6 +35,8 @@ export default function AdminPage() {
   const [error, setError] = useState('')
   const [tug, setTug] = useState<TugTick | null>(null)
   const [relay, setRelay] = useState<RelayTick | null>(null)
+  const [quiz, setQuiz] = useState<QuizTick | null>(null)
+  const quizStage = useRef<string | null>(null)
   const relayLegs = useRef<[number, number] | null>(null)
   const standings = useRef<Standing[]>([])
   const tugStatus = useRef<TugStatus | null>(null)
@@ -67,6 +72,12 @@ export default function AdminPage() {
       if (message.t === 'tugTick') {
         tugStatus.current = message
         setTug(message)
+      }
+      if (message.t === 'quizTick') {
+        // 정답을 공개하는 순간 소리를 낸다
+        if (quizStage.current !== 'reveal' && message.stage === 'reveal') playFinish()
+        quizStage.current = message.stage
+        setQuiz(message)
       }
       if (message.t === 'relayTick') {
         // 바통이 넘어갈 때마다 소리를 낸다. 마지막 구간은 결과 화면의 팡파르로 대신한다
@@ -122,6 +133,16 @@ export default function AdminPage() {
         <p role="status" className="bg-flag py-2 text-center text-lg text-chalk">
           서버와 연결이 끊겼어요. 다시 연결하는 중
         </p>
+      )}
+      {host.phase === 'lobby' && <GameTabs mode={host.mode} send={send} />}
+      {host.mode === 'quiz' && (
+        <>
+          {host.phase === 'lobby' && <QuizLobby host={host} send={send} />}
+          {(host.phase === 'countdown' || host.phase === 'racing') && (
+            <QuizRace host={host} quiz={quiz} send={send} />
+          )}
+          {host.phase === 'results' && <QuizResults host={host} quiz={quiz} send={send} />}
+        </>
       )}
       {host.mode === 'race' && (
         <>
@@ -195,18 +216,6 @@ function Lobby({ host, send }: { host: HostState; send: Send }) {
               </span>
             </h2>
             <div className="flex items-baseline gap-6">
-              <button
-                onClick={() => send({ t: 'mode', mode: 'tug' })}
-                className="text-lg underline underline-offset-4"
-              >
-                줄다리기로 넘어가기
-              </button>
-              <button
-                onClick={() => send({ t: 'mode', mode: 'relay' })}
-                className="text-lg underline underline-offset-4"
-              >
-                이어달리기로 넘어가기
-              </button>
               {host.players.length > 0 && (
                 <button onClick={clear} className="text-lg underline underline-offset-4">
                   모두 내보내기

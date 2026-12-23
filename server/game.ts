@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { GOALS, NAME_MAX, RELAY_DISTANCES, RELAY_LEGS, TUG_DURATIONS } from '../lib/protocol.ts'
+import { QUIZ_QUESTIONS, QUIZ_TIME } from '../lib/quiz.ts'
+import { QUIZ_ANSWERS } from '../lib/quizAnswers.ts'
 import type {
   HostMessage,
   Mode,
   Phase,
   PlayerMessage,
+  QuizStage,
   RelayStatus,
+  ZoneScore,
   Standing,
   Team,
   TugStatus,
@@ -57,10 +61,16 @@ export interface Player {
   // 이어달리기에서 지금 구간에 보탠 터치 수. legStamp 구간이 바뀌면 0부터 센다
   legStamp: number
   legTaps: number
+  // 퀴즈: 문제마다 고른 보기와 고르기까지 걸린 시간
+  quizChoices: (number | undefined)[]
+  quizMs: number[]
+  quizScore: number
+  quizTime: number
 }
 
 export class Game {
-  private mode: Mode = 'race'
+  // 행사 순서대로 퀴즈부터 시작한다
+  private mode: Mode = 'quiz'
   private phase: Phase = 'lobby'
   private goal: number = GOALS[0]
   private players = new Map<string, Player>()
@@ -87,6 +97,10 @@ export class Game {
   private legStartedAt: [number, number] = [0, 0]
   private noRunnerSince: [number | null, number | null] = [null, null]
   private stalled: [boolean, boolean] = [false, false]
+  private quizIndex = 0
+  private quizStage: QuizStage = 'open'
+  private quizOpenedAt = 0
+  private quizEndsAt = 0
 
   constructor(joinUrl: string | null) {
     this.joinUrl = joinUrl
@@ -123,6 +137,10 @@ export class Game {
       finishedAt: null,
       legStamp: -1,
       legTaps: 0,
+      quizChoices: [],
+      quizMs: [],
+      quizScore: 0,
+      quizTime: 0,
     }
     this.players.set(player.token, player)
     this.welcome(player)
@@ -174,6 +192,7 @@ export class Game {
     if (!Number.isInteger(n) || n < 1 || n > 1000) return
     player.received += n
     if (this.phase !== 'racing' || !player.racing || player.finishedAt !== null) return
+    if (this.mode === 'quiz') return
     const now = performance.now()
     if (this.mode === 'relay') return this.relayTap(player, n, now)
     const ceiling = Math.floor(TAP_GRACE + ((now - this.startedAt) / 1000) * MAX_TAPS_PER_SEC)
@@ -217,7 +236,7 @@ export class Game {
 
   /** 달리기·줄다리기·이어달리기를 오간다. 경기 중에는 바꿀 수 없다 */
   setMode(mode: unknown) {
-    if (mode !== 'race' && mode !== 'tug' && mode !== 'relay') return
+    if (mode !== 'quiz' && mode !== 'race' && mode !== 'tug' && mode !== 'relay') return
     if (this.phase === 'countdown' || this.phase === 'racing') return
     this.mode = mode
     this.phase = 'lobby'
@@ -258,8 +277,13 @@ export class Game {
       p.finishedAt = null
       p.legStamp = -1
       p.legTaps = 0
+      p.quizChoices = []
+      p.quizMs = []
+      p.quizScore = 0
+      p.quizTime = 0
     }
     if (this.mode === 'relay') this.setupRelay(entrants)
+    if (this.mode === 'quiz') this.quizIndex = 0
     if (tug) {
       const sizes = this.teamSizes()
       this.totals = [0, 0]
@@ -314,9 +338,12 @@ export class Game {
       this.startedAt = now
       this.legStartedAt = [now, now]
       this.allDoneAt = null
+      if (this.mode === 'quiz') this.openQuestion(0, now)
       this.broadcastState()
     }
-    if (this.phase === 'racing') {
+    if (this.phase === 'racing' && this.mode === 'quiz') {
+      this.quizLoop(now)
+    } else if (this.phase === 'racing') {
       this.ticks++
       if (this.ticks % RANK_EVERY_TICKS === 0) this.sendRanks()
       if (this.mode === 'tug' && this.ticks % TUG_EVERY_TICKS === 0) this.sendTug()
@@ -365,6 +392,7 @@ export class Game {
   }
 
   private limitMs() {
+    if (this.mode === 'quiz') return 0
     if (this.mode === 'tug') return this.tugMs
     if (this.mode === 'relay') return RELAY_LIMIT_MS
     return this.goal * 400
@@ -375,6 +403,137 @@ export class Game {
     if (this.mode === 'tug') return p.team !== null
     if (this.mode === 'relay') return p.team !== null && p.leg !== null
     return true
+  }
+
+  // ── 퀴즈 ────────────────────────────────
+
+  /** 참가자가 보기를 고른다. 답이 마감되기 전까지는 바꿀 수 있다 */
+  answer(player: Player, index: unknown, choice: unknown) {
+    if (this.mode !== 'quiz' || this.phase !== 'racing' || !player.racing) return
+    if (index !== this.quizIndex || this.quizStage !== 'open') return
+    const question = QUIZ_QUESTIONS[this.quizIndex]
+    if (!Number.isInteger(choice) || (choice as number) < 0 || (choice as number) >= question.choices.length) return
+    player.quizChoices[this.quizIndex] = choice as number
+    player.quizMs[this.quizIndex] = Math.round(performance.now() - this.quizOpenedAt)
+    this.sendQuiz(player)
+  }
+
+  /** 정답 공개. 아직 답을 고르는 중이면 먼저 마감한다 */
+  quizReveal() {
+    if (this.mode !== 'quiz' || this.phase !== 'racing' || this.quizStage === 'reveal') return
+    const answer = QUIZ_ANSWERS[this.quizIndex].answer
+    for (const p of this.racers()) {
+      const choice = p.quizChoices[this.quizIndex]
+      if (choice === undefined || !answer.includes(choice)) continue
+      p.quizScore++
+      p.quizTime += p.quizMs[this.quizIndex] ?? 0
+    }
+    this.quizStage = 'reveal'
+    this.sendQuizAll()
+    this.sendHosts(this.progressMessage())
+  }
+
+  /** 다음 문제로. 마지막 문제였으면 결과 화면으로 간다 */
+  quizNext() {
+    if (this.mode !== 'quiz' || this.phase !== 'racing' || this.quizStage !== 'reveal') return
+    if (this.quizIndex + 1 >= QUIZ_QUESTIONS.length) return this.end()
+    this.openQuestion(this.quizIndex + 1, performance.now())
+    this.sendQuizAll()
+    this.sendHosts(this.progressMessage())
+  }
+
+  private openQuestion(index: number, now: number) {
+    this.quizIndex = index
+    this.quizStage = 'open'
+    this.quizOpenedAt = now
+    this.quizEndsAt = now + QUIZ_TIME[QUIZ_QUESTIONS[index].kind]
+  }
+
+  /** 시간이 다 되거나 접속한 사람이 모두 고르면 답을 마감한다 */
+  private quizLoop(now: number) {
+    if (this.quizStage === 'open') {
+      const online = this.racers().filter((p) => p.send)
+      const everyone =
+        online.length > 0 && online.every((p) => p.quizChoices[this.quizIndex] !== undefined)
+      if (now >= this.quizEndsAt || everyone) {
+        this.quizStage = 'closed'
+        this.sendQuizAll()
+      }
+    }
+    this.sendHosts(this.progressMessage())
+  }
+
+  /** 맞힌 수가 많은 순, 같으면 맞힌 문제를 빨리 고른 순 */
+  private quizRanked() {
+    return this.racers().sort(
+      (a, b) => b.quizScore - a.quizScore || a.quizTime - b.quizTime || a.id - b.id,
+    )
+  }
+
+  /** 구역 순위: 인원이 달라도 공평하도록 1인당 평균 맞힌 수로 견준다 */
+  private zoneScores(): ZoneScore[] {
+    const zones = new Map<string, { team: Team; leg: number; score: number; time: number; members: number }>()
+    for (const p of this.racers()) {
+      if (p.team === null || p.leg === null) continue
+      const key = `${p.team}-${p.leg}`
+      const zone = zones.get(key) ?? { team: p.team, leg: p.leg, score: 0, time: 0, members: 0 }
+      zone.score += p.quizScore
+      zone.time += p.quizTime
+      zone.members++
+      zones.set(key, zone)
+    }
+    return [...zones.values()]
+      .sort((a, b) => b.score / b.members - a.score / a.members || a.time / a.members - b.time / b.members)
+      .map((z): ZoneScore => [z.team, z.leg, Math.round((z.score / z.members) * 100) / 100, z.members])
+  }
+
+  private quizRemainMs() {
+    return this.quizStage === 'open' ? Math.max(0, Math.round(this.quizEndsAt - performance.now())) : 0
+  }
+
+  private sendQuiz(p: Player, order = this.quizRanked()) {
+    const rank = order.indexOf(p) + 1
+    p.send?.({
+      t: 'quiz',
+      index: this.quizIndex,
+      stage: this.quizStage,
+      remainMs: this.quizRemainMs(),
+      answer: this.quizStage === 'reveal' || this.phase === 'results' ? QUIZ_ANSWERS[this.quizIndex].answer : null,
+      myChoice: p.quizChoices[this.quizIndex] ?? null,
+      score: p.quizScore,
+      rank,
+      total: order.length,
+    })
+  }
+
+  private sendQuizAll() {
+    const order = this.quizRanked()
+    for (const p of this.players.values()) this.sendQuiz(p, order)
+  }
+
+  private quizTick(): HostMessage {
+    const racers = this.racers()
+    const counts = QUIZ_QUESTIONS[this.quizIndex].choices.map(() => 0)
+    let answered = 0
+    for (const p of racers) {
+      const choice = p.quizChoices[this.quizIndex]
+      if (choice === undefined) continue
+      counts[choice]++
+      answered++
+    }
+    return {
+      t: 'quizTick',
+      index: this.quizIndex,
+      stage: this.quizStage,
+      remainMs: this.quizRemainMs(),
+      answered,
+      players: racers.filter((p) => p.send).length,
+      counts,
+      ranking: this.quizRanked()
+        .slice(0, 10)
+        .map((p): [number, number, number] => [p.id, p.quizScore, p.quizTime]),
+      zones: this.zoneScores(),
+    }
   }
 
   // ── 이어달리기 ──────────────────────────
@@ -521,11 +680,14 @@ export class Game {
     if (this.phase === 'countdown') p.racing = this.eligible(p)
     // 이어달리기는 늦게 온 사람도 자기 구역 차례가 오면 같이 뛸 수 있다
     if (this.mode === 'relay' && this.phase === 'racing' && this.eligible(p)) p.racing = true
+    // 퀴즈는 늦게 와도 지금 문제부터 풀 수 있다
+    if (this.mode === 'quiz' && this.phase === 'racing') p.racing = true
     p.send?.({ t: 'joined', token: p.token, id: p.id, name: p.name })
     this.sendState(p)
     this.sendRank(p)
     if (this.mode === 'tug') p.send?.({ t: 'tug', ...this.tugStatus() })
     if (this.mode === 'relay') p.send?.({ t: 'relay', ...this.relayStatus() })
+    if (this.mode === 'quiz') this.sendQuiz(p)
     this.rosterDirty = true
   }
 
@@ -580,6 +742,7 @@ export class Game {
     for (const p of this.players.values()) this.sendState(p)
     if (this.mode === 'tug') this.sendTug()
     if (this.mode === 'relay') this.sendRelay()
+    if (this.mode === 'quiz') this.sendQuizAll()
     this.sendHosts(this.hostState())
     this.sendHosts(this.progressMessage())
   }
@@ -623,6 +786,7 @@ export class Game {
 
   /** 관리자 화면에 보낼 경기 진행 상황 */
   private progressMessage(): HostMessage {
+    if (this.mode === 'quiz') return this.quizTick()
     if (this.mode === 'tug') {
       return {
         t: 'tugTick',

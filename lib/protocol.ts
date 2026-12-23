@@ -2,8 +2,19 @@
 
 export type Phase = 'lobby' | 'countdown' | 'racing' | 'results'
 
-/** race: 개인 달리기, tug: 팀 줄다리기, relay: 구역 이어달리기 */
-export type Mode = 'race' | 'tug' | 'relay'
+/** quiz: 0/X 퀴즈, race: 개인 달리기, tug: 팀 줄다리기, relay: 구역 이어달리기 */
+export type Mode = 'quiz' | 'race' | 'tug' | 'relay'
+
+/** 관리자 화면 위쪽 게임 순서 */
+export const MODES: readonly { mode: Mode; label: string }[] = [
+  { mode: 'quiz', label: '0/X 퀴즈' },
+  { mode: 'race', label: '달리기' },
+  { mode: 'tug', label: '줄다리기' },
+  { mode: 'relay', label: '이어달리기' },
+]
+
+/** 퀴즈 한 문제의 진행: 답 고르는 중, 답 마감, 정답 공개 */
+export type QuizStage = 'open' | 'closed' | 'reveal'
 
 /** 관리자가 고를 수 있는 경기 길이(결승선까지 터치 수) */
 export const GOALS: readonly number[] = [100, 200, 300, 400, 500]
@@ -54,6 +65,9 @@ export type ClientMessage =
   | { t: 'goal'; goal: number }
   | { t: 'tugTime'; ms: number }
   | { t: 'relayDistance'; per: number }
+  | { t: 'answer'; index: number; choice: number }
+  | { t: 'quizReveal' }
+  | { t: 'quizNext' }
   | { t: 'start' }
   | { t: 'end' }
   | { t: 'lobby' }
@@ -101,6 +115,21 @@ export type PlayerMessage =
   | { t: 'me'; count: number; received: number; rank: number; total: number; finishMs: number | null }
   | ({ t: 'tug' } & TugStatus)
   | ({ t: 'relay' } & RelayStatus)
+  | {
+      t: 'quiz'
+      index: number
+      stage: QuizStage
+      remainMs: number
+      // 정답 공개 뒤에만 실린다
+      answer: number[] | null
+      myChoice: number | null
+      score: number
+      rank: number
+      total: number
+    }
+
+/** 퀴즈 구역 순위: [교구, 구역, 1인당 평균 맞힌 수, 인원] */
+export type ZoneScore = [team: Team, leg: number, average: number, members: number]
 
 export type HostMessage =
   | { t: 'ping' }
@@ -132,3 +161,16 @@ export type HostMessage =
       members: [number[], number[]]
       best: [[number, number][], [number, number][]]
     } & RelayStatus)
+  | {
+      t: 'quizTick'
+      index: number
+      stage: QuizStage
+      remainMs: number
+      answered: number
+      players: number
+      // 보기마다 고른 사람 수
+      counts: number[]
+      // 맞힌 수 순위 [id, 맞힌 수, 맞힌 문제에 걸린 시간 합(ms)]
+      ranking: [number, number, number][]
+      zones: ZoneScore[]
+    }
