@@ -268,7 +268,8 @@ export class Game {
     const entrants = [...this.players.values()].filter(ready)
     if (entrants.length === 0) return
     const bothTeams = ([0, 1] as const).every((team) => entrants.some((p) => p.team === team))
-    if (this.mode !== 'race' && !bothTeams) return
+    // 두 교구가 겨루는 줄다리기와 이어달리기만 양쪽 모두 사람이 있어야 한다
+    if ((this.mode === 'tug' || this.mode === 'relay') && !bothTeams) return
 
     for (const p of this.players.values()) {
       p.racing = ready(p)
