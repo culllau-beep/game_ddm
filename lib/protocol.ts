@@ -65,7 +65,8 @@ export type ClientMessage =
   | { t: 'goal'; goal: number }
   | { t: 'tugTime'; ms: number }
   | { t: 'relayDistance'; per: number }
-  | { t: 'answer'; index: number; choice: number }
+  // 고른 보기들. 한 개만 고르는 문제는 하나, 복수 선택 문제는 여러 개. 빈 배열이면 선택 취소
+  | { t: 'answer'; index: number; choices: number[] }
   | { t: 'quizReveal' }
   | { t: 'quizNext' }
   | { t: 'start' }
@@ -122,7 +123,8 @@ export type PlayerMessage =
       remainMs: number
       // 정답 공개 뒤에만 실린다
       answer: number[] | null
-      myChoice: number | null
+      // 내가 고른 보기들. 아직 안 골랐으면 null
+      myChoices: number[] | null
       score: number
       rank: number
       total: number
@@ -170,6 +172,8 @@ export type HostMessage =
       players: number
       // 보기마다 고른 사람 수
       counts: number[]
+      // 정답을 정확히 고른 사람 수 (복수 정답 문제는 모두 고른 사람)
+      correct: number
       // 맞힌 수 순위 [id, 맞힌 수, 맞힌 문제에 걸린 시간 합(ms)]
       ranking: [number, number, number][]
       zones: ZoneScore[]

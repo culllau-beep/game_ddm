@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { GOALS, NAME_MAX, RELAY_DISTANCES, RELAY_LEGS, TUG_DURATIONS } from '../lib/protocol.ts'
 import { QUIZ_QUESTIONS, QUIZ_TIME } from '../lib/quiz.ts'
-import { QUIZ_ANSWERS } from '../lib/quizAnswers.ts'
+import { QUIZ_ANSWERS, isCorrect } from '../lib/quizAnswers.ts'
 import type {
   HostMessage,
   Mode,
@@ -62,7 +62,7 @@ export interface Player {
   legStamp: number
   legTaps: number
   // 퀴즈: 문제마다 고른 보기와 고르기까지 걸린 시간
-  quizChoices: (number | undefined)[]
+  quizChoices: (number[] | undefined)[]
   quizMs: number[]
   quizScore: number
   quizTime: number
@@ -408,14 +408,20 @@ export class Game {
 
   // ── 퀴즈 ────────────────────────────────
 
-  /** 참가자가 보기를 고른다. 답이 마감되기 전까지는 바꿀 수 있다 */
-  answer(player: Player, index: unknown, choice: unknown) {
+  /** 참가자가 보기를 고른다. 답이 마감되기 전까지는 바꿀 수 있다. 빈 배열이면 선택을 지운다 */
+  answer(player: Player, index: unknown, choices: unknown) {
     if (this.mode !== 'quiz' || this.phase !== 'racing' || !player.racing) return
-    if (index !== this.quizIndex || this.quizStage !== 'open') return
+    if (index !== this.quizIndex || this.quizStage !== 'open' || !Array.isArray(choices)) return
     const question = QUIZ_QUESTIONS[this.quizIndex]
-    if (!Number.isInteger(choice) || (choice as number) < 0 || (choice as number) >= question.choices.length) return
-    player.quizChoices[this.quizIndex] = choice as number
-    player.quizMs[this.quizIndex] = Math.round(performance.now() - this.quizOpenedAt)
+    const valid = choices.every((c) => Number.isInteger(c) && c >= 0 && c < question.choices.length)
+    const picked = [...new Set(choices as number[])].sort((a, b) => a - b)
+    if (!valid || (!question.multi && picked.length > 1)) return
+    if (picked.length === 0) {
+      player.quizChoices[this.quizIndex] = undefined
+    } else {
+      player.quizChoices[this.quizIndex] = picked
+      player.quizMs[this.quizIndex] = Math.round(performance.now() - this.quizOpenedAt)
+    }
     this.sendQuiz(player)
   }
 
@@ -424,8 +430,8 @@ export class Game {
     if (this.mode !== 'quiz' || this.phase !== 'racing' || this.quizStage === 'reveal') return
     const answer = QUIZ_ANSWERS[this.quizIndex].answer
     for (const p of this.racers()) {
-      const choice = p.quizChoices[this.quizIndex]
-      if (choice === undefined || !answer.includes(choice)) continue
+      const picked = p.quizChoices[this.quizIndex]
+      if (!picked || !isCorrect(picked, answer)) continue
       p.quizScore++
       p.quizTime += p.quizMs[this.quizIndex] ?? 0
     }
@@ -450,12 +456,17 @@ export class Game {
     this.quizEndsAt = now + QUIZ_TIME[QUIZ_QUESTIONS[index].kind]
   }
 
-  /** 시간이 다 되거나 접속한 사람이 모두 고르면 답을 마감한다 */
+  /**
+   * 시간이 다 되거나 접속한 사람이 모두 고르면 답을 마감한다.
+   * 복수 선택 문제는 하나만 고르고 더 고르는 중일 수 있으므로 시간까지 기다린다
+   */
   private quizLoop(now: number) {
     if (this.quizStage === 'open') {
       const online = this.racers().filter((p) => p.send)
       const everyone =
-        online.length > 0 && online.every((p) => p.quizChoices[this.quizIndex] !== undefined)
+        !QUIZ_QUESTIONS[this.quizIndex].multi &&
+        online.length > 0 &&
+        online.every((p) => p.quizChoices[this.quizIndex] !== undefined)
       if (now >= this.quizEndsAt || everyone) {
         this.quizStage = 'closed'
         this.sendQuizAll()
@@ -500,7 +511,7 @@ export class Game {
       stage: this.quizStage,
       remainMs: this.quizRemainMs(),
       answer: this.quizStage === 'reveal' || this.phase === 'results' ? QUIZ_ANSWERS[this.quizIndex].answer : null,
-      myChoice: p.quizChoices[this.quizIndex] ?? null,
+      myChoices: p.quizChoices[this.quizIndex] ?? null,
       score: p.quizScore,
       rank,
       total: order.length,
@@ -515,12 +526,15 @@ export class Game {
   private quizTick(): HostMessage {
     const racers = this.racers()
     const counts = QUIZ_QUESTIONS[this.quizIndex].choices.map(() => 0)
+    const answer = QUIZ_ANSWERS[this.quizIndex].answer
     let answered = 0
+    let correct = 0
     for (const p of racers) {
-      const choice = p.quizChoices[this.quizIndex]
-      if (choice === undefined) continue
-      counts[choice]++
+      const picked = p.quizChoices[this.quizIndex]
+      if (!picked) continue
+      for (const choice of picked) counts[choice]++
       answered++
+      if (isCorrect(picked, answer)) correct++
     }
     return {
       t: 'quizTick',
@@ -530,6 +544,7 @@ export class Game {
       answered,
       players: racers.filter((p) => p.send).length,
       counts,
+      correct,
       ranking: this.quizRanked()
         .slice(0, 10)
         .map((p): [number, number, number] => [p.id, p.quizScore, p.quizTime]),

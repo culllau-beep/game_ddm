@@ -7,6 +7,8 @@ export interface QuizQuestion {
   text: string
   // 0/X 문제는 ['O', 'X']
   choices: string[]
+  // 여러 개를 고를 수 있는 문제. 정답을 모두 골라야 맞힌 것이다
+  multi?: boolean
 }
 
 /** 문제마다 답을 고를 수 있는 시간(ms) */
@@ -54,6 +56,7 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
     kind: 'choice',
     text: '다음 중 심방의 목적으로 옳은 것은? (복수 정답)',
     choices: ['사귀고자 함이다.', '신앙 생활하는 법을 가르쳐주기 위함이다.', '돕고자 함이다.'],
+    multi: true,
   },
   {
     kind: 'choice',

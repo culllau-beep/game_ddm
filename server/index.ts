@@ -97,7 +97,7 @@ function accept(ws: WebSocket) {
         if (player?.send === send) game.chooseZone(player, message.team, message.leg)
         return
       case 'answer':
-        if (player?.send === send) game.answer(player, message.index, message.choice)
+        if (player?.send === send) game.answer(player, message.index, message.choices)
         return
       case 'auth': {
         if (checkingPin || isHost || player) return

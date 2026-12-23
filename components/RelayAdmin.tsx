@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Countdown } from '@/components/Countdown'
 import { JoinQr, joinUrlFor } from '@/components/JoinQr'
 import { Runner } from '@/components/Runner'
+import { ZoneRoster } from '@/components/ZoneRoster'
 import { RELAY_DISTANCES, RELAY_LEGS, TEAMS, zoneName } from '@/lib/protocol'
 import type { ClientMessage, HostMessage, RosterEntry, Team } from '@/lib/protocol'
 import { playTick } from '@/lib/sound'
@@ -49,10 +50,6 @@ export function RelayLobby({ host, send }: { host: HostState; send: Send }) {
   )
   const undecided = host.players.filter((p) => p.online && (p.team === null || p.leg === null))
 
-  const kick = (p: RosterEntry) => {
-    if (confirm(`${p.name} 님을 내보낼까요?`)) send({ t: 'kick', id: p.id })
-  }
-
   return (
     <>
       <div className="bunting shrink-0" aria-hidden />
@@ -69,61 +66,7 @@ export function RelayLobby({ host, send }: { host: HostState; send: Send }) {
           </div>
         </header>
 
-        <div className="grid min-h-0 flex-1 grid-cols-2 gap-6">
-          {([0, 1] as const).map((team) => (
-            <section
-              key={team}
-              className="flex min-h-0 flex-col overflow-hidden rounded-3xl bg-chalk/40"
-            >
-              <h2
-                className={`flex items-baseline justify-between px-6 py-3 font-display text-4xl text-chalk ${TEAM_BG[team]}`}
-              >
-                {TEAMS[team]}
-                <span className="text-3xl tabular-nums">
-                  {host.players.filter((p) => ready(p) && p.team === team).length}명
-                </span>
-              </h2>
-              <ol className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
-                {Array.from({ length: RELAY_LEGS }, (_, leg) => {
-                  const members = host.players.filter((p) => p.team === team && p.leg === leg)
-                  const online = members.filter((p) => p.online).length
-                  return (
-                    <li key={leg} className="flex items-start gap-3 rounded-2xl bg-chalk/60 p-2">
-                      <span
-                        className={`flex h-10 w-24 shrink-0 items-center justify-center rounded-xl font-display text-2xl ${
-                          online > 0 ? `${TEAM_BG[team]} text-chalk` : 'bg-ink/15'
-                        }`}
-                      >
-                        {zoneName(team, leg)}
-                      </span>
-                      <span className="w-12 shrink-0 pt-1.5 font-display text-2xl tabular-nums">
-                        {online}명
-                      </span>
-                      <ul className="flex min-w-0 flex-1 flex-wrap gap-1">
-                        {members.length === 0 && (
-                          <li className="pt-2 text-base">없으면 앞 구역이 대신 뛰어요</li>
-                        )}
-                        {members.map((p) => (
-                          <li key={p.id}>
-                            <button
-                              onClick={() => kick(p)}
-                              title="눌러서 내보내기"
-                              className={`h-9 rounded-full px-3 text-base font-semibold ${
-                                p.online ? 'bg-chalk' : 'bg-chalk/40 line-through'
-                              }`}
-                            >
-                              {p.name}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  )
-                })}
-              </ol>
-            </section>
-          ))}
-        </div>
+        <ZoneRoster players={host.players} send={send} emptyText="없으면 앞 구역이 대신 뛰어요" />
 
         <div className="flex flex-wrap items-center gap-4">
           <p className="min-w-0 flex-1 text-lg">

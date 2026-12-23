@@ -3,6 +3,7 @@
 import { Countdown } from '@/components/Countdown'
 import { JoinQr, joinUrlFor } from '@/components/JoinQr'
 import { Runner } from '@/components/Runner'
+import { ZoneRoster } from '@/components/ZoneRoster'
 import { TEAMS, zoneName } from '@/lib/protocol'
 import type { ClientMessage, HostMessage, RosterEntry, ZoneScore } from '@/lib/protocol'
 import { QUIZ_QUESTIONS, choiceMark } from '@/lib/quiz'
@@ -29,9 +30,6 @@ export function QuizLobby({ host, send }: { host: HostState; send: Send }) {
   const url = joinUrlFor(host.joinUrl)
   const online = host.players.filter((p) => p.online)
 
-  const kick = (p: RosterEntry) => {
-    if (confirm(`${p.name} 님을 내보낼까요?`)) send({ t: 'kick', id: p.id })
-  }
   const clear = () => {
     if (confirm('참가자를 모두 내보낼까요? 다시 입장해야 합니다.')) send({ t: 'clear' })
   }
@@ -61,27 +59,11 @@ export function QuizLobby({ host, send }: { host: HostState; send: Send }) {
           {QUIZ_QUESTIONS.length}번은 보기 중에 골라요. 많이 맞힌 사람과 구역에 상을 드려요.
         </p>
 
-        <ul className="flex min-h-40 flex-1 flex-wrap content-start gap-2 overflow-y-auto p-1">
-          {host.players.length === 0 && (
-            <li className="text-xl">아직 아무도 없어요. 이 화면을 크게 띄워 QR 코드를 보여 주세요.</li>
-          )}
-          {host.players.map((p) => (
-            <li key={p.id}>
-              <button
-                onClick={() => kick(p)}
-                title={p.online ? '눌러서 내보내기' : '연결이 끊긴 참가자. 눌러서 내보내기'}
-                className={`flex h-11 items-center gap-2 rounded-full px-4 text-lg font-semibold ${
-                  p.online ? 'bg-chalk' : 'bg-chalk/40 line-through'
-                }`}
-              >
-                {p.name}
-                {p.team !== null && p.leg !== null && (
-                  <span className={`text-base ${TEAM_TEXT[p.team]}`}>{zoneName(p.team, p.leg)}</span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {host.players.length === 0 ? (
+          <p className="flex-1 text-xl">아직 아무도 없어요. 이 화면을 크게 띄워 QR 코드를 보여 주세요.</p>
+        ) : (
+          <ZoneRoster players={host.players} send={send} />
+        )}
 
         <button
           disabled={online.length === 0}
@@ -157,7 +139,7 @@ export function QuizRace({ host, quiz, send }: { host: HostState; quiz: QuizTick
           문제 {index + 1} / {QUIZ_QUESTIONS.length}
         </span>
         <span className="rounded-full bg-chalk px-5 py-2 font-display text-2xl">
-          {question.kind === 'ox' ? '0/X' : '보기 고르기'}
+          {question.kind === 'ox' ? '0/X' : question.multi ? '복수 선택 · 모두 골라야 정답' : '보기 고르기'}
         </span>
         <span className="flex-1" />
         <span className="text-2xl font-semibold tabular-nums">
@@ -219,7 +201,11 @@ export function QuizRace({ host, quiz, send }: { host: HostState; quiz: QuizTick
           })}
         </div>
         {revealed && (
-          <div className="min-h-0 overflow-y-auto">
+          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+            <p className="rounded-3xl bg-ok px-6 py-4 font-display text-3xl text-chalk tabular-nums">
+              {solution.answer.length > 1 ? '정답을 모두 고른 사람' : '맞힌 사람'} {quiz?.correct ?? 0}명
+              <span className="text-2xl"> / {quiz?.answered ?? 0}명</span>
+            </p>
             <Explain source={solution.source} explain={solution.explain} />
           </div>
         )}

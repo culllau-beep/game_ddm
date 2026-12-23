@@ -27,14 +27,15 @@ for (let i = 0; i < total; i++) {
   ws.on('message', (data) => {
     const message = JSON.parse(data.toString()) as PlayerMessage
     // 퀴즈: 1~9초 생각한 뒤 열에 여섯 반쯤 맞힌다
-    if (message.t === 'quiz' && phase === 'racing' && message.stage === 'open' && message.myChoice === null) {
+    if (message.t === 'quiz' && phase === 'racing' && message.stage === 'open' && message.myChoices === null) {
       const { index } = message
       if (answering === index) return
       answering = index
-      const choices = QUIZ_QUESTIONS[index].choices.length
-      const right = QUIZ_ANSWERS[index].answer[0]
-      const choice = Math.random() < 0.65 ? right : Math.floor(Math.random() * choices)
-      setTimeout(() => ws.send(JSON.stringify({ t: 'answer', index, choice })), 1000 + Math.random() * 8000)
+      // 복수 정답 문제는 맞힐 때 정답을 모두 고르고, 틀릴 때는 하나만 고른다
+      const count = QUIZ_QUESTIONS[index].choices.length
+      const answer = QUIZ_ANSWERS[index].answer
+      const choices = Math.random() < 0.65 ? answer : [Math.floor(Math.random() * count)]
+      setTimeout(() => ws.send(JSON.stringify({ t: 'answer', index, choices })), 1000 + Math.random() * 8000)
       return
     }
     if (message.t !== 'state') return

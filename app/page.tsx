@@ -179,7 +179,7 @@ export default function PlayerPage() {
         state={state}
         quiz={quiz}
         online={online}
-        onAnswer={(index, choice) => send({ t: 'answer', index, choice })}
+        onAnswer={(index, choices) => send({ t: 'answer', index, choices })}
       />
     )
   }

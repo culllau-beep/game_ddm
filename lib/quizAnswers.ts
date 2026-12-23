@@ -7,11 +7,15 @@ export type QuizExplain =
   | { kind: 'chart'; rows: [label: string, value: number, highlight: boolean][] }
 
 export interface QuizAnswer {
-  // 정답 보기 번호. 0/X 문제는 0이 O, 1이 X. 복수 정답이면 여러 개
+  // 정답 보기 번호. 0/X 문제는 0이 O, 1이 X. 복수 정답 문제는 모두 골라야 맞힌다
   answer: number[]
   source: string
   explain: QuizExplain
 }
+
+/** 고른 보기가 정답과 똑같은지. 복수 정답 문제에서 일부만 고르면 틀린 것이다 */
+export const isCorrect = (picked: readonly number[], answer: readonly number[]) =>
+  picked.length === answer.length && answer.every((choice) => picked.includes(choice))
 
 export const QUIZ_ANSWERS: QuizAnswer[] = [
   {
