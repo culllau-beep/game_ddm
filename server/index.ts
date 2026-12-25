@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto'
 import { createServer } from 'node:http'
 import { networkInterfaces } from 'node:os'
 import { WebSocketServer } from 'ws'
@@ -12,7 +11,8 @@ Object.assign(process.env, { NODE_ENV: dev ? 'development' : 'production' })
 const { default: next } = await import('next')
 
 const port = Number(process.env.PORT ?? 3000)
-const pin = process.env.ADMIN_PIN || String(randomInt(100_000, 1_000_000))
+// ADMIN_PIN을 정하면 관리자 번호를 물어보고, 정하지 않으면 누구나 /admin으로 바로 들어온다
+const pin = process.env.ADMIN_PIN || null
 const HEARTBEAT_MS = 5000
 const MAX_MISSED = 3
 
@@ -101,7 +101,7 @@ function accept(ws: WebSocket) {
         return
       case 'auth': {
         if (checkingPin || isHost || player) return
-        if (String(message.pin) === pin) {
+        if (pin === null || String(message.pin) === pin) {
           isHost = true
           game.addHost(send)
           return
@@ -148,7 +148,7 @@ server.listen(port, () => {
   console.log('')
   console.log('  동대문 운동회 서버가 켜졌습니다')
   console.log(`  관리자 화면 : http://localhost:${port}/admin`)
-  console.log(`  관리자 번호 : ${pin}`)
+  console.log(`  관리자 번호 : ${pin ?? '없음 (누구나 /admin으로 바로 입장)'}`)
   console.log(`  참가자 주소 : ${publicUrl ?? lanUrl() ?? `http://localhost:${port}`}`)
   console.log('')
 })

@@ -4,6 +4,8 @@ import { useRef, useState } from 'react'
 import type { FormEvent, RefObject } from 'react'
 import { Countdown } from '@/components/Countdown'
 import { GameTabs } from '@/components/GameTabs'
+import { HostTool } from '@/components/HostTools'
+import type { Tool } from '@/components/HostTools'
 import { JoinQr, joinUrlFor } from '@/components/JoinQr'
 import { Lottery } from '@/components/Lottery'
 import { QuizLobby, QuizRace, QuizResults } from '@/components/QuizAdmin'
@@ -33,9 +35,14 @@ export default function AdminPage() {
   const [host, setHost] = useState<HostState | null>(null)
   const [tick, setTick] = useState<Tick>({ t: 'tick', elapsedMs: 0, standings: [] })
   const [error, setError] = useState('')
+  // 서버가 관리자 번호를 요구할 때만 입력 칸을 보여 준다
+  const [needPin, setNeedPin] = useState(false)
+  const tried = useRef('')
   const [tug, setTug] = useState<TugTick | null>(null)
   const [relay, setRelay] = useState<RelayTick | null>(null)
   const [quiz, setQuiz] = useState<QuizTick | null>(null)
+  // 만보기·몸으로 말해요·타이머는 관리자 화면 안에서만 바뀐다
+  const [tool, setTool] = useState<Tool | null>(null)
   const quizStage = useRef<string | null>(null)
   const relayLegs = useRef<[number, number] | null>(null)
   const standings = useRef<Standing[]>([])
@@ -44,15 +51,17 @@ export default function AdminPage() {
   const finishers = useRef(0)
 
   const { online, send } = useSocket<HostMessage>({
+    // 관리자 번호를 쓰지 않는 서버면 빈 번호로 바로 들어간다
     onOpen: (sendNow) => {
-      const pin = sessionStorage.getItem(PIN_KEY)
-      if (pin) sendNow({ t: 'auth', pin })
+      tried.current = sessionStorage.getItem(PIN_KEY) ?? ''
+      sendNow({ t: 'auth', pin: tried.current })
     },
     onMessage: (message) => {
       if (message.t === 'denied') {
         sessionStorage.removeItem(PIN_KEY)
         setHost(null)
-        setError('번호가 맞지 않아요. 서버 창에 표시된 번호를 확인해 주세요.')
+        setNeedPin(true)
+        setError(tried.current ? '번호가 맞지 않아요. 서버 창에 표시된 번호를 확인해 주세요.' : '')
       }
       if (message.t === 'host') {
         if (phase.current === 'countdown' && message.phase === 'racing') playGo()
@@ -90,11 +99,20 @@ export default function AdminPage() {
     },
   })
 
+  if (!host && !needPin) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center px-6">
+        <p className="font-display text-3xl">관리자 화면을 여는 중</p>
+      </main>
+    )
+  }
+
   if (!host) {
     const submit = (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault()
       unlockSound()
       const pin = String(new FormData(event.currentTarget).get('pin')).trim()
+      tried.current = pin
       sessionStorage.setItem(PIN_KEY, pin)
       setError('')
       send({ t: 'auth', pin })
@@ -134,8 +152,11 @@ export default function AdminPage() {
           서버와 연결이 끊겼어요. 다시 연결하는 중
         </p>
       )}
-      {host.phase === 'lobby' && <GameTabs mode={host.mode} send={send} />}
-      {host.mode === 'quiz' && (
+      {(host.phase === 'lobby' || tool) && (
+        <GameTabs mode={host.mode} tool={tool} onTool={setTool} send={send} />
+      )}
+      {tool && <HostTool tool={tool} />}
+      {!tool && host.mode === 'quiz' && (
         <>
           {host.phase === 'lobby' && <QuizLobby host={host} send={send} />}
           {(host.phase === 'countdown' || host.phase === 'racing') && (
@@ -144,7 +165,7 @@ export default function AdminPage() {
           {host.phase === 'results' && <QuizResults host={host} quiz={quiz} send={send} />}
         </>
       )}
-      {host.mode === 'race' && (
+      {!tool && host.mode === 'race' && (
         <>
           {host.phase === 'lobby' && <Lobby host={host} send={send} />}
           {(host.phase === 'countdown' || host.phase === 'racing') && (
@@ -153,7 +174,7 @@ export default function AdminPage() {
           {host.phase === 'results' && <Results host={host} tick={tick} send={send} />}
         </>
       )}
-      {host.mode === 'tug' && (
+      {!tool && host.mode === 'tug' && (
         <>
           {host.phase === 'lobby' && <TugLobby host={host} send={send} />}
           {(host.phase === 'countdown' || host.phase === 'racing') && (
@@ -162,7 +183,7 @@ export default function AdminPage() {
           {host.phase === 'results' && <TugResults host={host} tug={tug} send={send} />}
         </>
       )}
-      {host.mode === 'relay' && (
+      {!tool && host.mode === 'relay' && (
         <>
           {host.phase === 'lobby' && <RelayLobby host={host} send={send} />}
           {(host.phase === 'countdown' || host.phase === 'racing') && (
