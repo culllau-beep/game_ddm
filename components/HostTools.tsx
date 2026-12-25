@@ -8,8 +8,8 @@ import { TEAMS } from '@/lib/protocol'
 export type Tool = 'pedometer' | 'score' | 'charades1' | 'charades2' | 'timer'
 
 export const TOOLS: { tool: Tool; label: string }[] = [
-  { tool: 'pedometer', label: '만보기' },
   { tool: 'score', label: '점수판' },
+  { tool: 'pedometer', label: '만보기' },
   { tool: 'charades1', label: '몸으로 말해요 1' },
   { tool: 'charades2', label: '몸으로 말해요 2' },
   { tool: 'timer', label: '타이머' },
@@ -114,60 +114,68 @@ function Pedometer() {
 /* ───────────── 점수판 ───────────── */
 
 const SCORE_KEY = 'dadada-points'
-// 기본 게임 이름. 실제 진행 순서에 맞게 칸에서 고칠 수 있다
-const GAME_NAMES = ['0/X 퀴즈', '달리기', '줄다리기', '이어달리기', '만보기', '몸으로 말해요 1', '몸으로 말해요 2']
+const GAMES = 7
 // points[게임][교구]: 그 판에서 교구가 얻은 점수. 빈칸은 0으로 친다
-type Score = { names: string[]; points: string[][] }
+type Points = string[][]
 
-const emptyScore = (): Score => ({ names: [...GAME_NAMES], points: GAME_NAMES.map(() => ['', '']) })
+const emptyPoints = (): Points => Array.from({ length: GAMES }, () => ['', ''])
 
 /** 7판마다 교구별 점수를 적으면 위에 총점이 나온다. 판마다 점수를 다르게 걸 수 있다 */
 function Scoreboard() {
-  const [score, setScore] = useState<Score>(emptyScore)
+  const [points, setPoints] = useState<Points>(emptyPoints)
   const loaded = useRef(false)
 
   // 새로고침해도 적어 둔 점수가 남도록 브라우저에 저장한다
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(SCORE_KEY) ?? 'null')
-      if (saved?.names?.length === GAME_NAMES.length && saved?.points?.length === GAME_NAMES.length) setScore(saved)
+      if (saved?.points?.length === GAMES) setPoints(saved.points)
     } catch {}
     loaded.current = true
   }, [])
   useEffect(() => {
-    if (loaded.current) localStorage.setItem(SCORE_KEY, JSON.stringify(score))
-  }, [score])
+    if (loaded.current) localStorage.setItem(SCORE_KEY, JSON.stringify({ points }))
+  }, [points])
 
   const change = (game: number, team: number, value: string) => {
     const digits = value.replace(/\D/g, '').slice(0, 5)
-    setScore((s) => ({
-      ...s,
-      points: s.points.map((row, g) => (g === game ? row.map((v, t) => (t === team ? digits : v)) : row)),
-    }))
+    setPoints((before) => before.map((row, g) => (g === game ? row.map((v, t) => (t === team ? digits : v)) : row)))
   }
-  const rename = (game: number, name: string) =>
-    setScore((s) => ({ ...s, names: s.names.map((n, i) => (i === game ? name : n)) }))
   const clear = () => {
-    if (confirm('점수판의 점수를 모두 지울까요?')) setScore((s) => ({ ...s, points: s.points.map(() => ['', '']) }))
+    if (confirm('점수판의 점수를 모두 지울까요?')) setPoints(emptyPoints())
   }
 
-  const totals = [0, 1].map((team) => score.points.reduce((total, row) => total + (Number(row[team]) || 0), 0))
-  const played = score.points.filter((row) => row[0] !== '' || row[1] !== '').length
+  const totals = [0, 1].map((team) => points.reduce((total, row) => total + (Number(row[team]) || 0), 0))
+  const played = points.filter((row) => row[0] !== '' || row[1] !== '').length
   const leader = totals[0] === totals[1] ? null : totals[0] > totals[1] ? 0 : 1
-  const finished = played === GAME_NAMES.length
+  const finished = played === GAMES
+  // 위의 교구 총점과 아래 점수 칸이 같은 세로줄에 오도록 같은 칸 나눔을 쓴다
+  const columns = 'grid grid-cols-[1fr_10rem_1fr] items-center gap-6'
+
+  const teamInput = (game: number, team: number) => (
+    <input
+      value={points[game][team]}
+      onChange={(e) => change(game, team, e.target.value)}
+      aria-label={`게임 ${game + 1} ${TEAMS[team]} 점수`}
+      inputMode="numeric"
+      autoComplete="off"
+      placeholder="-"
+      className={`h-full max-h-20 min-h-12 w-full rounded-2xl bg-chalk px-6 text-center font-display text-4xl tabular-nums placeholder:text-ink/25 ${TEAM_TEXT[team]}`}
+    />
+  )
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-4 px-8 py-6">
       <header className="flex items-center justify-between gap-4">
         <h1 className="font-display text-5xl">
-          점수판 <span className="text-3xl tabular-nums text-ink/70">{played} / {GAME_NAMES.length}판</span>
+          점수판 <span className="text-3xl tabular-nums text-ink/70">{played} / {GAMES}판</span>
         </h1>
         <button onClick={clear} className="h-12 rounded-xl bg-chalk/60 px-5 font-display text-2xl hover:bg-chalk">
           모두 지우기
         </button>
       </header>
 
-      <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-6">
+      <div className={`shrink-0 ${columns}`}>
         {[0, 1].map((team) => (
           <p
             key={team}
@@ -185,36 +193,15 @@ function Scoreboard() {
             </span>
           </p>
         ))}
-        <span className="order-1 font-display text-5xl">:</span>
+        <span className="order-1 text-center font-display text-5xl">:</span>
       </div>
 
       <ol className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-        <li className="flex shrink-0 items-center gap-4 px-5 font-display text-2xl" aria-hidden>
-          <span className="flex-1" />
-          <span className={`w-44 text-center ${TEAM_TEXT[0]}`}>{TEAMS[0]}</span>
-          <span className={`w-44 text-center ${TEAM_TEXT[1]}`}>{TEAMS[1]}</span>
-        </li>
-        {score.names.map((name, game) => (
-          <li key={game} className="flex max-h-28 flex-1 items-center gap-4 rounded-2xl bg-chalk/40 px-5 py-1">
-            <span className="w-24 shrink-0 font-display text-3xl">게임 {game + 1}</span>
-            <input
-              value={name}
-              onChange={(e) => rename(game, e.target.value)}
-              aria-label={`게임 ${game + 1} 이름`}
-              className="h-12 min-w-0 flex-1 rounded-xl bg-transparent px-3 font-display text-3xl hover:bg-chalk/50 focus:bg-chalk"
-            />
-            {[0, 1].map((team) => (
-              <input
-                key={team}
-                value={score.points[game][team]}
-                onChange={(e) => change(game, team, e.target.value)}
-                aria-label={`게임 ${game + 1} ${TEAMS[team]} 점수`}
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder="-"
-                className={`h-12 w-44 shrink-0 rounded-xl bg-chalk px-4 text-center font-display text-3xl tabular-nums placeholder:text-ink/25 ${TEAM_TEXT[team]}`}
-              />
-            ))}
+        {points.map((_, game) => (
+          <li key={game} className={`max-h-24 min-h-0 flex-1 ${columns}`}>
+            {teamInput(game, 0)}
+            <span className="text-center font-display text-3xl">게임 {game + 1}</span>
+            {teamInput(game, 1)}
           </li>
         ))}
       </ol>
