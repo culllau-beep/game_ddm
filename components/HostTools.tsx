@@ -5,10 +5,11 @@ import { CHARADES } from '@/lib/charades'
 import { TEAMS } from '@/lib/protocol'
 
 /** 관리자 화면에서만 쓰는 진행 도구. 휴대폰과 서버는 건드리지 않는다 */
-export type Tool = 'pedometer' | 'charades1' | 'charades2' | 'timer'
+export type Tool = 'pedometer' | 'score' | 'charades1' | 'charades2' | 'timer'
 
 export const TOOLS: { tool: Tool; label: string }[] = [
   { tool: 'pedometer', label: '만보기' },
+  { tool: 'score', label: '점수판' },
   { tool: 'charades1', label: '몸으로 말해요 1' },
   { tool: 'charades2', label: '몸으로 말해요 2' },
   { tool: 'timer', label: '타이머' },
@@ -17,6 +18,7 @@ export const TOOLS: { tool: Tool; label: string }[] = [
 export function HostTool({ tool }: { tool: Tool }) {
   if (tool === 'pedometer') return <Pedometer />
   if (tool === 'timer') return <Stopwatch />
+  if (tool === 'score') return <Scoreboard />
   return <Charades key={tool} round={tool === 'charades1' ? 0 : 1} />
 }
 
@@ -105,6 +107,111 @@ function Pedometer() {
           </section>
         ))}
       </div>
+    </main>
+  )
+}
+
+/* ───────────── 점수판 ───────────── */
+
+const SCORE_KEY = 'dadada-score'
+// 기본 게임 이름. 실제 진행 순서에 맞게 칸에서 고칠 수 있다
+const GAME_NAMES = ['0/X 퀴즈', '달리기', '줄다리기', '이어달리기', '만보기', '몸으로 말해요 1', '몸으로 말해요 2']
+// 0: 1교구 승, 1: 2교구 승, 'draw': 무승부, null: 아직
+type GameResult = 0 | 1 | 'draw' | null
+type Score = { names: string[]; results: GameResult[] }
+
+const emptyScore = (): Score => ({ names: [...GAME_NAMES], results: GAME_NAMES.map(() => null) })
+
+/** 7판의 승패를 체크하면 위에 교구별 승리 수가 나온다. 새로고침해도 남는다 */
+function Scoreboard() {
+  const [score, setScore] = useState<Score>(emptyScore)
+  const loaded = useRef(false)
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SCORE_KEY) ?? 'null')
+      if (saved?.names?.length === GAME_NAMES.length && saved?.results?.length === GAME_NAMES.length) setScore(saved)
+    } catch {}
+    loaded.current = true
+  }, [])
+  useEffect(() => {
+    if (loaded.current) localStorage.setItem(SCORE_KEY, JSON.stringify(score))
+  }, [score])
+
+  // 같은 결과를 다시 누르면 체크를 지운다
+  const mark = (game: number, result: GameResult) =>
+    setScore((s) => ({ ...s, results: s.results.map((r, i) => (i === game ? (r === result ? null : result) : r)) }))
+  const rename = (game: number, name: string) =>
+    setScore((s) => ({ ...s, names: s.names.map((n, i) => (i === game ? name : n)) }))
+  const clear = () => {
+    if (confirm('점수판의 승패 기록을 모두 지울까요?')) setScore((s) => ({ ...s, results: s.results.map(() => null) }))
+  }
+
+  const wins = [0, 1].map((team) => score.results.filter((r) => r === team).length)
+  const played = score.results.filter((r) => r !== null).length
+  const leader = wins[0] === wins[1] ? null : wins[0] > wins[1] ? 0 : 1
+  const finished = played === GAME_NAMES.length
+
+  const pick = (game: number, result: GameResult, label: string, on: string) => (
+    <button
+      onClick={() => mark(game, result)}
+      aria-pressed={score.results[game] === result}
+      className={`h-12 rounded-xl px-4 font-display text-2xl ${
+        score.results[game] === result ? on : 'bg-chalk/70 text-ink/60 hover:bg-chalk'
+      }`}
+    >
+      {label}
+    </button>
+  )
+
+  return (
+    <main className="flex min-h-0 flex-1 flex-col gap-4 px-8 py-6">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="font-display text-5xl">
+          점수판 <span className="text-3xl tabular-nums text-ink/70">{played} / {GAME_NAMES.length}판</span>
+        </h1>
+        <button onClick={clear} className="h-12 rounded-xl bg-chalk/60 px-5 font-display text-2xl hover:bg-chalk">
+          모두 지우기
+        </button>
+      </header>
+
+      <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-6">
+        {[0, 1].map((team) => (
+          <p
+            key={team}
+            style={{ order: team === 0 ? 0 : 2 }}
+            className={`flex items-center justify-between rounded-3xl px-8 py-3 font-display text-chalk ${TEAM_BG[team]} ${
+              leader === team ? 'ring-8 ring-medal' : ''
+            }`}
+          >
+            <span className="text-5xl">
+              {TEAMS[team]}
+              {leader === team && <span className="ml-3">{finished ? '🏆' : '👑'}</span>}
+            </span>
+            <span className="text-6xl tabular-nums" aria-live="polite">
+              {wins[team]}승
+            </span>
+          </p>
+        ))}
+        <span className="order-1 font-display text-5xl">:</span>
+      </div>
+
+      <ol className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+        {score.names.map((name, game) => (
+          <li key={game} className="flex max-h-28 flex-1 items-center gap-4 rounded-2xl bg-chalk/40 px-5 py-1">
+            <span className="w-24 shrink-0 font-display text-3xl">게임 {game + 1}</span>
+            <input
+              value={name}
+              onChange={(e) => rename(game, e.target.value)}
+              aria-label={`게임 ${game + 1} 이름`}
+              className="h-12 min-w-0 flex-1 rounded-xl bg-transparent px-3 font-display text-3xl hover:bg-chalk/50 focus:bg-chalk"
+            />
+            {pick(game, 0, `${TEAMS[0]} 승`, 'bg-team0 text-chalk')}
+            {pick(game, 'draw', '무승부', 'bg-ink text-chalk')}
+            {pick(game, 1, `${TEAMS[1]} 승`, 'bg-team1 text-chalk')}
+          </li>
+        ))}
+      </ol>
     </main>
   )
 }
