@@ -178,9 +178,9 @@ export class Game {
     this.rosterDirty = true
   }
 
-  /** 이어달리기 구역 고르기. 경기 중에는 바꿀 수 없다 */
+  /** 구역 고르기(교구도 함께 정해진다). 어느 게임이든 대기·결과 화면에서만 바꿀 수 있다 */
   chooseZone(player: Player, team: unknown, leg: unknown) {
-    if (this.mode !== 'relay' || (team !== 0 && team !== 1) || !isLeg(leg)) return
+    if ((team !== 0 && team !== 1) || !isLeg(leg)) return
     if (this.phase !== 'lobby' && this.phase !== 'results') return
     player.team = team
     player.leg = leg

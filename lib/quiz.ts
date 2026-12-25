@@ -12,7 +12,7 @@ export interface QuizQuestion {
 }
 
 /** 문제마다 답을 고를 수 있는 시간(ms) */
-export const QUIZ_TIME: Record<QuizKind, number> = { ox: 15_000, choice: 20_000 }
+export const QUIZ_TIME: Record<QuizKind, number> = { ox: 15_000, choice: 30_000 }
 
 const OX = ['O', 'X']
 

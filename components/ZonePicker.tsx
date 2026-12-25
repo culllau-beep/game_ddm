@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { RELAY_LEGS, TEAMS, zoneName } from '@/lib/protocol'
 import type { Team } from '@/lib/protocol'
 
@@ -53,5 +54,53 @@ export function ZonePicker({
         </div>
       ))}
     </div>
+  )
+}
+
+/** 대기 화면의 "구역 바꾸기". 누르면 구역 버튼이 펼쳐지고, 고르면 바로 바뀐다 */
+export function ZoneChange({
+  team,
+  leg,
+  onZone,
+}: {
+  team: Team | null
+  leg: number | null
+  onZone: (team: Team, leg: number) => void
+}) {
+  const [open, setOpen] = useState(false)
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="text-lg underline underline-offset-4">
+        {leg === null ? '구역 고르기' : '구역 바꾸기'}
+      </button>
+    )
+  }
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <p className="text-xl font-semibold">우리 구역을 골라 주세요</p>
+      <ZonePicker
+        defaultValue={team !== null && leg !== null ? `${team}-${leg}` : null}
+        onPick={(t, l) => {
+          onZone(t, l)
+          setOpen(false)
+        }}
+      />
+      <button onClick={() => setOpen(false)} className="text-lg underline underline-offset-4">
+        취소
+      </button>
+    </div>
+  )
+}
+
+/** 대기 화면에 보이는 "1교구 · 12구역" 표시 */
+export function ZoneBadge({ team, leg }: { team: Team | null; leg: number | null }) {
+  if (team === null) return null
+  return (
+    <p
+      className={`rounded-full px-5 py-1 font-display text-2xl text-chalk ${team === 0 ? 'bg-team0' : 'bg-team1'}`}
+    >
+      {TEAMS[team]}
+      {leg !== null && ` · ${zoneName(team, leg)}`}
+    </p>
   )
 }

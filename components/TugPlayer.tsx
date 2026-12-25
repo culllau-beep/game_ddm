@@ -3,7 +3,8 @@
 import { Countdown } from '@/components/Countdown'
 import { RopeMeter } from '@/components/RopeMeter'
 import { Runner } from '@/components/Runner'
-import { TEAMS } from '@/lib/protocol'
+import { ZoneChange } from '@/components/ZonePicker'
+import { TEAMS, zoneName } from '@/lib/protocol'
 import type { PlayerMessage, Team, TugStatus } from '@/lib/protocol'
 
 type StateMessage = Extract<PlayerMessage, { t: 'state' }>
@@ -20,6 +21,7 @@ export function TugPlayer({
   online,
   onTap,
   onTeam,
+  onZone,
 }: {
   me: { id: number; name: string }
   state: StateMessage
@@ -28,6 +30,7 @@ export function TugPlayer({
   online: boolean
   onTap: () => void
   onTeam: (team: Team) => void
+  onZone: (team: Team, leg: number) => void
 }) {
   const team = state.team
   const pulling = state.phase === 'racing' && state.racing
@@ -98,15 +101,10 @@ export function TugPlayer({
           {state.phase === 'lobby' && team !== null && (
             <>
               <p className={`rounded-full px-8 py-3 font-display text-4xl text-chalk ${TEAM_BG[team]}`}>
-                {TEAMS[team]} 팀
+                {TEAMS[team]} 팀{state.leg !== null && ` · ${zoneName(team, state.leg)}`}
               </p>
               <p className="text-xl font-semibold">줄다리기를 곧 시작해요. 화면을 켜 두세요.</p>
-              <button
-                onClick={() => onTeam(team === 0 ? 1 : 0)}
-                className="text-lg underline underline-offset-4"
-              >
-                {TEAMS[team === 0 ? 1 : 0]}(으)로 팀 바꾸기
-              </button>
+              <ZoneChange team={team} leg={state.leg} onZone={onZone} />
             </>
           )}
 

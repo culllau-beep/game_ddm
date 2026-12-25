@@ -20,6 +20,8 @@ const TEAM_BG = ['bg-team0', 'bg-team1']
 const TEAM_TEXT = ['text-team0', 'text-team1']
 const OX_BG = ['bg-team0', 'bg-team1']
 const OX_COUNT = QUIZ_QUESTIONS.filter((q) => q.kind === 'ox').length
+// 퀴즈 문제를 낸 자료. 대기 화면 QR 코드 아래에 보여 준다
+const QUIZ_SOURCES = ['2027년도 동대문교회 전도계획', '27년 서울동대문교회 임원 메뉴얼']
 
 const seconds = (ms: number) => (ms / 1000).toFixed(1)
 const zoneOf = (p: RosterEntry | undefined) =>
@@ -38,9 +40,17 @@ export function QuizLobby({ host, send }: { host: HostState; send: Send }) {
     <main className="grid min-h-0 flex-1 grid-cols-1 gap-10 overflow-y-auto p-8 lg:grid-cols-[minmax(300px,28vw)_1fr] lg:overflow-hidden">
       <section className="flex min-h-0 flex-col gap-4">
         <h1 className="font-display text-5xl xl:text-6xl">동대문 운동회</h1>
-        <JoinQr url={url} className="max-h-[56vh] w-full max-w-md self-start rounded-3xl object-contain" />
+        <JoinQr url={url} className="max-h-[56vh] min-h-0 w-full max-w-md shrink self-start rounded-3xl object-contain object-left" />
         <p className="text-xl font-semibold">휴대폰 카메라로 찍고 이름과 구역을 고르면 입장돼요</p>
         <p className="font-mono text-lg break-all">{url}</p>
+        <div className="rounded-3xl bg-chalk/60 px-6 py-5">
+          <h2 className="font-display text-3xl">자료</h2>
+          <ul className="mt-2 flex flex-col gap-1 text-2xl font-semibold">
+            {QUIZ_SOURCES.map((source) => (
+              <li key={source}>- {source}</li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <section className="flex min-h-0 flex-col gap-5">

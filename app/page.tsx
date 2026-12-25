@@ -7,9 +7,9 @@ import { QuizPlayer } from '@/components/QuizPlayer'
 import { RelayPlayer } from '@/components/RelayPlayer'
 import { Runner } from '@/components/Runner'
 import { TugPlayer } from '@/components/TugPlayer'
-import { ZonePicker, parseZone } from '@/components/ZonePicker'
+import { ZoneChange, ZonePicker, parseZone } from '@/components/ZonePicker'
 import { NAME_MAX, TEAMS, zoneName } from '@/lib/protocol'
-import type { PlayerMessage, RelayStatus, TugStatus } from '@/lib/protocol'
+import type { PlayerMessage, RelayStatus, Team, TugStatus } from '@/lib/protocol'
 import { useSocket } from '@/lib/useSocket'
 
 const TOKEN_KEY = 'dadada-token'
@@ -115,6 +115,12 @@ export default function PlayerPage() {
 
   useWakeLock(me !== null)
 
+  // 구역을 바꾸면 다음 입장 때도 그 구역이 미리 골라져 있게 저장한다
+  const changeZone = (team: Team, leg: number) => {
+    localStorage.setItem(ZONE_KEY, `${team}-${leg}`)
+    send({ t: 'zone', team, leg })
+  }
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
@@ -180,6 +186,7 @@ export default function PlayerPage() {
         quiz={quiz}
         online={online}
         onAnswer={(index, choices) => send({ t: 'answer', index, choices })}
+        onZone={changeZone}
       />
     )
   }
@@ -194,6 +201,7 @@ export default function PlayerPage() {
         online={online}
         onTap={tap}
         onTeam={(team) => send({ t: 'team', team })}
+        onZone={changeZone}
       />
     )
   }
@@ -207,10 +215,7 @@ export default function PlayerPage() {
         count={count}
         online={online}
         onTap={tap}
-        onZone={(team, leg) => {
-          localStorage.setItem(ZONE_KEY, `${team}-${leg}`)
-          send({ t: 'zone', team, leg })
-        }}
+        onZone={changeZone}
       />
     )
   }
@@ -272,7 +277,10 @@ export default function PlayerPage() {
             </p>
           )}
           {state.phase === 'lobby' && (
-            <p className="text-xl font-semibold">입장했어요. 곧 시작하니 화면을 켜 두세요.</p>
+            <>
+              <p className="text-xl font-semibold">입장했어요. 곧 시작하니 화면을 켜 두세요.</p>
+              <ZoneChange team={state.team} leg={state.leg} onZone={changeZone} />
+            </>
           )}
           {state.phase === 'countdown' && (
             <div className="text-[10rem]">

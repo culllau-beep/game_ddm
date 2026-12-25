@@ -3,8 +3,9 @@
 import { useState } from 'react'
 import { Countdown } from '@/components/Countdown'
 import { Runner } from '@/components/Runner'
+import { ZoneBadge, ZoneChange } from '@/components/ZonePicker'
 import { QUIZ_QUESTIONS, choiceMark } from '@/lib/quiz'
-import type { PlayerMessage } from '@/lib/protocol'
+import type { PlayerMessage, Team } from '@/lib/protocol'
 import { useRemain } from '@/lib/useRemain'
 
 type StateMessage = Extract<PlayerMessage, { t: 'state' }>
@@ -36,12 +37,14 @@ export function QuizPlayer({
   quiz,
   online,
   onAnswer,
+  onZone,
 }: {
   me: { id: number; name: string }
   state: StateMessage
   quiz: QuizMessage | null
   online: boolean
   onAnswer: (index: number, choices: number[]) => void
+  onZone: (team: Team, leg: number) => void
 }) {
   const left = useRemain(quiz?.remainMs ?? 0, quiz)
   // 빠르게 여러 번 눌러도 놓치지 않도록, 이번 문제에서 고른 것은 화면에서 먼저 기억한다
@@ -177,7 +180,11 @@ export function QuizPlayer({
           <Runner id={me.id} className="size-36" />
           <p className="font-display text-4xl">{me.name}</p>
           {state.phase === 'lobby' && (
-            <p className="text-xl font-semibold">0/X 퀴즈를 곧 시작해요. 화면을 켜 두세요.</p>
+            <>
+              <ZoneBadge team={state.team} leg={state.leg} />
+              <p className="text-xl font-semibold">0/X 퀴즈를 곧 시작해요. 화면을 켜 두세요.</p>
+              <ZoneChange team={state.team} leg={state.leg} onZone={onZone} />
+            </>
           )}
           {state.phase === 'countdown' && (
             <>
